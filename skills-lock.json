@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "penetration-testing-with-strix": {
+      "commit": "cd443cebc7be1518a30fdc8e0c7b17bbc0528449",
+      "computedHash": "54ba2e5fabb69e319421fdf6c8bdbd43650b66d0ed592b920f57e60e25d9e809",
+      "skillPath": "skills/penetration-testing-with-strix/SKILL.md",
+      "source": "usestrix/strix",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
