@@ -718,5 +718,10 @@
   "profiles.long_lived_tag": "Long-lived token · expires {date}",
   "profiles.long_lived_expired": "Long-lived token expired",
   "profiles.long_lived_tooltip": "Added from claude setup-token. It cannot be refreshed: paste a new token before it expires.",
-  "help.cmd.add_account_token": "No browser on that machine? Run claude setup-token there instead and paste the token in Add profile → Claude subscription → Paste a long-lived token, with the Account UUID from ~/.claude.json. It lasts about a year and cannot be renewed automatically; the card shows when it expires."
+  "help.cmd.add_account_token": "No browser on that machine? Run claude setup-token there instead and paste the token in Add profile → Claude subscription → Paste a long-lived token, with the Account UUID from ~/.claude.json. It lasts about a year and cannot be renewed automatically; the card shows when it expires.",
+  "a11y.decrease_threshold": "Decrease switch threshold",
+  "a11y.increase_threshold": "Increase switch threshold",
+  "a11y.decrease_priority": "Decrease priority",
+  "a11y.increase_priority": "Increase priority",
+  "a11y.sort_by": "Sort by"
 }

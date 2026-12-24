@@ -718,5 +718,10 @@
   "profiles.long_lived_tag": "Langlebiges Token · läuft ab am {date}",
   "profiles.long_lived_expired": "Langlebiges Token abgelaufen",
   "profiles.long_lived_tooltip": "Über claude setup-token hinzugefügt. Es kann nicht erneuert werden: füge vor Ablauf ein neues Token ein.",
-  "help.cmd.add_account_token": "Kein Browser auf dem Rechner? Führe dort stattdessen claude setup-token aus und füge das Token unter Profil hinzufügen → Claude-Abo → Langlebiges Token einfügen ein, zusammen mit der Konto-UUID aus ~/.claude.json. Es gilt etwa ein Jahr und kann nicht automatisch erneuert werden; die Karte zeigt das Ablaufdatum."
+  "help.cmd.add_account_token": "Kein Browser auf dem Rechner? Führe dort stattdessen claude setup-token aus und füge das Token unter Profil hinzufügen → Claude-Abo → Langlebiges Token einfügen ein, zusammen mit der Konto-UUID aus ~/.claude.json. Es gilt etwa ein Jahr und kann nicht automatisch erneuert werden; die Karte zeigt das Ablaufdatum.",
+  "a11y.decrease_threshold": "Wechselschwelle verringern",
+  "a11y.increase_threshold": "Wechselschwelle erhöhen",
+  "a11y.decrease_priority": "Priorität verringern",
+  "a11y.increase_priority": "Priorität erhöhen",
+  "a11y.sort_by": "Sortieren nach"
 }

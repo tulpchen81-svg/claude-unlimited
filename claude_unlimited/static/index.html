@@ -14,7 +14,7 @@
   :root {
     --bg: #0A0A0C; --bg-rail: #0E0E11; --bg-panel: #131316; --bg-panel-alt: #1B1B20; --bg-field: #0E0F12;
     --border: rgba(255,255,255,0.08); --border-soft: rgba(255,255,255,0.05);
-    --text: #F2F2F3; --text-dim: #9A9AA1; --text-faint: #6E6E76;
+    --text: #F2F2F3; --text-dim: #9A9AA1; --text-faint: #888891;
     --accent: #43C6FF; --accent-ink: #04141F; --accent-soft: rgba(67,198,255,0.14); --accent-border: rgba(67,198,255,0.4);
     --warn: #FFB020; --warn-soft: rgba(255,176,32,0.14); --warn-border: rgba(255,176,32,0.32);
     --good: #35D07F; --good-soft: rgba(53,208,127,0.14);
@@ -29,12 +29,12 @@
   html.light-theme, .app.light-theme {
     --bg: #F5F6F8; --bg-rail: #FFFFFF; --bg-panel: #FFFFFF; --bg-panel-alt: #F1F2F4; --bg-field: #FFFFFF;
     --border: rgba(0,0,0,0.1); --border-soft: rgba(0,0,0,0.06);
-    --text: #14151A; --text-dim: #5B5F66; --text-faint: #8A8F98;
-    --accent: #0B78B4; --accent-ink: #FFFFFF; --accent-soft: rgba(11,120,180,0.12); --accent-border: rgba(11,120,180,0.35);
-    --warn: #B3690A; --warn-soft: rgba(179,105,10,0.12); --warn-border: rgba(179,105,10,0.3);
-    --good: #1C8A3E; --good-soft: rgba(28,138,62,0.12);
-    --bad: #D42B2B; --bad-soft: rgba(212,43,43,0.1); --bad-border: rgba(212,43,43,0.3);
-    --codex: #0E8F80; --codex-soft: rgba(14,143,128,0.12); --codex-border: rgba(14,143,128,0.32);
+    --text: #14151A; --text-dim: #5B5F66; --text-faint: #666B74;
+    --accent: #096699; --accent-ink: #FFFFFF; --accent-soft: rgba(9,102,153,0.12); --accent-border: rgba(9,102,153,0.35);
+    --warn: #8C5106; --warn-soft: rgba(140,81,6,0.12); --warn-border: rgba(140,81,6,0.3);
+    --good: #177433; --good-soft: rgba(23,116,51,0.12);
+    --bad: #C22525; --bad-soft: rgba(194,37,37,0.1); --bad-border: rgba(194,37,37,0.3);
+    --codex: #0A6F64; --codex-soft: rgba(10,111,100,0.12); --codex-border: rgba(10,111,100,0.32);
     --track: #E7E9EC; --track-marker: rgba(0,0,0,0.35); --chip-off: #DDE0E4; --knob-on: #FFFFFF;
   }
   body {
@@ -280,7 +280,7 @@
   .plan-badge span { position: relative; z-index: 1; }
   .plan-badge.api { color: var(--text-dim); background: var(--bg-panel-alt); }
   .plan-badge.codex { color: var(--codex); background: var(--codex-soft); border: 1px solid var(--codex-border); }
-  .plan-badge.pro { color: #0B7FA8; background: rgba(67,198,255,0.16); border: 1px solid rgba(67,198,255,0.3); }
+  .plan-badge.pro { color: var(--accent); background: rgba(67,198,255,0.16); border: 1px solid rgba(67,198,255,0.3); }
   html.light-theme .plan-badge.pro, .app.light-theme .plan-badge.pro { color: #085E80; }
   .plan-badge.pro .spark { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #6FE0FF;
                             box-shadow: 0 0 4px 1px #6FE0FF; opacity: 0; }
@@ -499,6 +499,7 @@
   .type-icon svg { width: 14px; height: 14px; }
   .type-name { font-size: var(--fs-body); font-weight: 700; }
   .type-desc { font-size: var(--fs-micro); color: var(--text-faint); line-height: 1.4; }
+  .type-card.sel .type-desc { color: var(--text-dim); }
   /* Codex/OpenAI selects into the provider accent rather than the generic
      --accent, matching the icon and plan badge shown once a Profile
      exists. */
@@ -882,6 +883,8 @@
      clicks stay unchanged. */
   :focus-visible { outline: 2px solid var(--accent, #7C6CFF); outline-offset: 2px; border-radius: 6px; }
   .rail-item:focus-visible, .toggle:focus-visible { outline-offset: 3px; }
+  /* Inset: these scroll or clip, which would cut an outer ring off. */
+  .menu-item:focus-visible, .select-pop-item:focus-visible { outline-offset: -2px; background: var(--bg-panel); }
   .toast-close { margin: -6px -8px 0 auto; align-self: flex-start; flex-shrink: 0; background: none; border: 0; padding: 4px;
                   border-radius: 6px; color: var(--text-faint); cursor: pointer; display: flex;
                   min-width: 24px; min-height: 24px; align-items: center; justify-content: center; }
@@ -939,7 +942,7 @@
   .chart-card { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
   .chart-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
   .chart-title { font-size: var(--fs-micro); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-faint); }
-  .chart-title-note { text-transform: none; font-weight: 400; letter-spacing: normal; opacity: .72; }
+  .chart-title-note { text-transform: none; font-weight: 400; letter-spacing: normal; }
   .mini-chart-toggle { display: inline-flex; gap: 2px; padding: 2px; border-radius: 7px; background: var(--bg-field); border: 1px solid var(--border); flex-shrink: 0; }
   .mini-chart-opt { width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 5px; color: var(--text-faint); cursor: pointer; transition: background 120ms ease, color 120ms ease; }
   .mini-chart-opt svg { width: 12px; height: 12px; }
@@ -1103,12 +1106,12 @@
   </div>
   <div class="rail-spacer"></div>
   <div class="rail-tools">
-    <div class="rail-widget" id="railWidgetBtn" data-i18n-tooltip="widget.title" data-tooltip="Open HUD - Heads-Up Display — the desktop dock showing your accounts and usage" style="display:none">
+    <div class="rail-widget" id="railWidgetBtn" data-i18n-aria-label="widget.title" data-i18n-tooltip="widget.title" data-tooltip="Open HUD - Heads-Up Display — the desktop dock showing your accounts and usage" style="display:none">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
         <rect x="7" y="3" width="10" height="18" rx="4"/><circle cx="12" cy="8" r="1.6"/><circle cx="12" cy="13" r="1.6"/>
       </svg>
     </div>
-    <div class="rail-lang" id="railLangSelect" data-value="en"><span class="select-value">EN</span></div>
+    <div class="rail-lang" id="railLangSelect" data-select-label="settings.language.title" data-value="en"><span class="select-value">EN</span></div>
   </div>
   <div class="rail-dot" title="daemon running"></div>
 </div>
@@ -1222,7 +1225,7 @@
 
         <div class="panel-title">
           <span data-i18n="panel.usage.title">Usage</span>
-          <div class="select-input select-input-compact" id="usageRangeSelect" data-value="1w">
+          <div class="select-input select-input-compact" id="usageRangeSelect" data-select-label="panel.usage.title" data-value="1w">
             <span class="select-value"></span>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
           </div>
@@ -1309,7 +1312,7 @@
         <div class="filter-chip" data-status-filter="enabled" data-i18n="profiles.filter_enabled">Enabled</div>
         <div class="filter-chip" data-status-filter="disabled" data-i18n="profiles.filter_disabled">Disabled</div>
       </div>
-      <div class="select-input" id="profileSortSelect" data-value="priority">
+      <div class="select-input" id="profileSortSelect" data-select-label="a11y.sort_by" data-value="priority">
         <span class="select-value" data-i18n="profiles.sort_priority">Priority</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
       </div>
@@ -2311,7 +2314,7 @@
         <div class="modal-title" data-i18n="modal.add_profile.title">Add profile</div>
         <div class="modal-sub" data-i18n="modal.add_profile.storage_note">Stored locally: metadata in config.json, credential in macOS Keychain.</div>
       </div>
-      <div class="close-btn" id="cancelBtn">
+      <div class="close-btn" id="cancelBtn" data-i18n-aria-label="modal.update.close" aria-label="Close">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </div>
     </div>
@@ -2529,9 +2532,9 @@
               <div class="field-group" id="f_threshold_wrap">
                 <div class="field-label" data-i18n="modal.add_profile.threshold_label">Switch threshold</div>
                 <div class="stepper">
-                  <div class="stepper-btn" data-step="f_threshold" data-delta="-1">–</div>
-                  <div class="stepper-val"><span id="f_threshold_val">98</span>%</div>
-                  <div class="stepper-btn" data-step="f_threshold" data-delta="1">+</div>
+                  <div class="stepper-btn" data-step="f_threshold" data-delta="-1" data-i18n-aria-label="a11y.decrease_threshold" aria-label="Decrease switch threshold">–</div>
+                  <div class="stepper-val"><span id="f_threshold_val" aria-live="polite">98</span>%</div>
+                  <div class="stepper-btn" data-step="f_threshold" data-delta="1" data-i18n-aria-label="a11y.increase_threshold" aria-label="Increase switch threshold">+</div>
                 </div>
               </div>
               <div class="field-group" id="f_token_threshold_wrap" style="display:none;">
@@ -2541,9 +2544,9 @@
               <div class="field-group">
                 <div class="field-label" data-i18n="modal.add_profile.priority_label">Priority</div>
                 <div class="stepper">
-                  <div class="stepper-btn" data-step="f_priority" data-delta="-1">–</div>
-                  <div class="stepper-val"><span id="f_priority_val">1</span></div>
-                  <div class="stepper-btn" data-step="f_priority" data-delta="1">+</div>
+                  <div class="stepper-btn" data-step="f_priority" data-delta="-1" data-i18n-aria-label="a11y.decrease_priority" aria-label="Decrease priority">–</div>
+                  <div class="stepper-val"><span id="f_priority_val" aria-live="polite">1</span></div>
+                  <div class="stepper-btn" data-step="f_priority" data-delta="1" data-i18n-aria-label="a11y.increase_priority" aria-label="Increase priority">+</div>
                 </div>
               </div>
               <div class="field-group" id="f_budget_wrap" style="display:none;">
@@ -2600,7 +2603,7 @@
         <div class="modal-title" data-i18n="modal.update.title">Check for updates</div>
         <div class="modal-sub" id="updateModalSub" data-i18n="modal.update.checking">Looking for a newer release…</div>
       </div>
-      <div class="close-btn" id="updateModalClose">
+      <div class="close-btn" id="updateModalClose" data-i18n-aria-label="modal.update.close" aria-label="Close">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </div>
     </div>
@@ -2647,7 +2650,7 @@
         <div class="modal-title" data-i18n="modal.export.title">Export a bundle</div>
         <div class="modal-sub" data-i18n="modal.export.desc">Choose what to include. A bundle containing Profiles always requires a passphrase — credentials never leave in the clear.</div>
       </div>
-      <div class="close-btn" id="exportCancelBtn2">
+      <div class="close-btn" id="exportCancelBtn2" data-i18n-aria-label="modal.update.close" aria-label="Close">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </div>
     </div>
@@ -2698,7 +2701,7 @@
         <div class="modal-title" data-i18n="modal.import.title">Import a bundle</div>
         <div class="modal-sub" data-i18n="modal.import.desc">Nothing is written until you preview it and choose to apply.</div>
       </div>
-      <div class="close-btn" id="importCancelBtn2">
+      <div class="close-btn" id="importCancelBtn2" data-i18n-aria-label="modal.update.close" aria-label="Close">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </div>
     </div>
@@ -2767,7 +2770,7 @@
         <div class="modal-title" id="pd_name">—<span class="warn-tag" id="pd_status_tag" style="display:none"></span></div>
         <div class="modal-sub" id="pd_sub"></div>
       </div>
-      <div class="close-btn" id="profileDetailCloseBtn">
+      <div class="close-btn" id="profileDetailCloseBtn" data-i18n-aria-label="modal.update.close" aria-label="Close">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </div>
     </div>
@@ -2860,9 +2863,9 @@
           <div class="field-sub" data-i18n="modal.detail.threshold_sub">Rotate away from this profile at this usage %</div>
         </div>
         <div class="stepper">
-          <div class="stepper-btn" data-pd-step="threshold" data-delta="-1">–</div>
-          <div class="stepper-val"><span id="pd_threshold_val">98</span>%</div>
-          <div class="stepper-btn" data-pd-step="threshold" data-delta="1">+</div>
+          <div class="stepper-btn" data-pd-step="threshold" data-delta="-1" data-i18n-aria-label="a11y.decrease_threshold" aria-label="Decrease switch threshold">–</div>
+          <div class="stepper-val"><span id="pd_threshold_val" aria-live="polite">98</span>%</div>
+          <div class="stepper-btn" data-pd-step="threshold" data-delta="1" data-i18n-aria-label="a11y.increase_threshold" aria-label="Increase switch threshold">+</div>
         </div>
       </div>
       <div class="field-row" id="pd_threshold_row_api" style="display:none">
@@ -2878,9 +2881,9 @@
           <div class="field-sub" data-i18n="modal.detail.priority_sub">Lower number is preferred when multiple profiles are eligible</div>
         </div>
         <div class="stepper">
-          <div class="stepper-btn" data-pd-step="priority" data-delta="-1">–</div>
-          <div class="stepper-val"><span id="pd_priority_val">1</span></div>
-          <div class="stepper-btn" data-pd-step="priority" data-delta="1">+</div>
+          <div class="stepper-btn" data-pd-step="priority" data-delta="-1" data-i18n-aria-label="a11y.decrease_priority" aria-label="Decrease priority">–</div>
+          <div class="stepper-val"><span id="pd_priority_val" aria-live="polite">1</span></div>
+          <div class="stepper-btn" data-pd-step="priority" data-delta="1" data-i18n-aria-label="a11y.increase_priority" aria-label="Increase priority">+</div>
         </div>
       </div>
       <div class="field-row">

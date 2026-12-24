@@ -718,5 +718,10 @@
   "profiles.long_lived_tag": "Token de larga duración · caduca el {date}",
   "profiles.long_lived_expired": "Token de larga duración caducado",
   "profiles.long_lived_tooltip": "Añadido con claude setup-token. No se puede renovar: pega un token nuevo antes de que caduque.",
-  "help.cmd.add_account_token": "¿No hay navegador en ese equipo? Ejecuta allí claude setup-token y pega el token en Añadir perfil → Suscripción de Claude → Pegar un token de larga duración, junto con el UUID de la cuenta de ~/.claude.json. Dura aproximadamente un año y no se puede renovar automáticamente; la tarjeta muestra cuándo caduca."
+  "help.cmd.add_account_token": "¿No hay navegador en ese equipo? Ejecuta allí claude setup-token y pega el token en Añadir perfil → Suscripción de Claude → Pegar un token de larga duración, junto con el UUID de la cuenta de ~/.claude.json. Dura aproximadamente un año y no se puede renovar automáticamente; la tarjeta muestra cuándo caduca.",
+  "a11y.decrease_threshold": "Reducir el umbral de cambio",
+  "a11y.increase_threshold": "Aumentar el umbral de cambio",
+  "a11y.decrease_priority": "Reducir la prioridad",
+  "a11y.increase_priority": "Aumentar la prioridad",
+  "a11y.sort_by": "Ordenar por"
 }

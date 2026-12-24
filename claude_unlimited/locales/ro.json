@@ -718,5 +718,10 @@
   "profiles.long_lived_tag": "Token de lungă durată · expiră pe {date}",
   "profiles.long_lived_expired": "Token de lungă durată expirat",
   "profiles.long_lived_tooltip": "Adăugat cu claude setup-token. Nu poate fi reînnoit: lipește un token nou înainte să expire.",
-  "help.cmd.add_account_token": "Nu ai browser pe acel calculator? Rulează acolo claude setup-token și lipește tokenul în Adaugă profil → Abonament Claude → Lipește un token de lungă durată, împreună cu UUID-ul contului din ~/.claude.json. Durează aproximativ un an și nu poate fi reînnoit automat; cardul arată când expiră."
+  "help.cmd.add_account_token": "Nu ai browser pe acel calculator? Rulează acolo claude setup-token și lipește tokenul în Adaugă profil → Abonament Claude → Lipește un token de lungă durată, împreună cu UUID-ul contului din ~/.claude.json. Durează aproximativ un an și nu poate fi reînnoit automat; cardul arată când expiră.",
+  "a11y.decrease_threshold": "Scade pragul de comutare",
+  "a11y.increase_threshold": "Crește pragul de comutare",
+  "a11y.decrease_priority": "Scade prioritatea",
+  "a11y.increase_priority": "Crește prioritatea",
+  "a11y.sort_by": "Sortează după"
 }

@@ -129,10 +129,16 @@ function setLiveHtml(el, html, onRendered) {
 
   const template = document.createElement('template');
   template.innerHTML = html;
+  // Before the morph, not after: _morphAttributes drops every attribute the
+  // new markup lacks, so role/tabindex added only to the live nodes were
+  // stripped by the first update that changed anything, and with them the
+  // user's keyboard focus.
+  applyA11ySemantics(template.content);
 
-  if (isFirstRender || prefersReducedMotion()) {
-    // Nothing to visually preserve yet (or reduced-motion preference set) —
-    // a plain swap is correct and simpler than morphing against nothing.
+  if (isFirstRender) {
+    // Nothing to preserve yet, so a plain swap is correct. Reduced motion
+    // still morphs: a swap would drop keyboard focus on every update, and the
+    // enter/exit animations already check the preference themselves.
     el.innerHTML = '';
     el.appendChild(template.content);
   } else {
@@ -196,10 +202,16 @@ async function setLanguage(code, { persist } = { persist: true }) {
   _strings = strings;
   applyTranslations();
   renderNotifList();
+  document.querySelectorAll('[data-cu-select]').forEach(labelSelectInput);
   const updateModeSelect = document.getElementById('updateModeSelect');
   if (updateModeSelect && updateModeSelect._cuRenderValue) {
     updateModeSelect._cuOptions = UPDATE_MODE_OPTIONS();
     updateModeSelect._cuRenderValue();
+  }
+  const profileSortSelect = document.getElementById('profileSortSelect');
+  if (profileSortSelect && profileSortSelect._cuRenderValue) {
+    profileSortSelect._cuOptions = PROFILE_SORT_OPTIONS();
+    profileSortSelect._cuRenderValue();
   }
   // Same treatment as updateModeSelect above — these are wired at module
   // load, before loadLocales() resolves, so their labels start out as raw
@@ -464,14 +476,22 @@ function wireCursorGlow() {
 const INTERACTIVE_SELECTOR = [
   '.rail-item', '.btn', '.seg-btn', '.toggle', '.mini-chart-opt', '.mini-metric-opt',
   '.copy-btn', '.kebab-btn', '.set-nav-item', '.toast-close',
+  '.seg2-item', '.filter-chip', '.threshold-chip', '.type-card', '.close-btn', '.stepper-btn',
+  '.rail-widget', '.banner-btn', '.advanced-toggle', '.dropzone', '.file-change',
+  '.check-row[id]',      // one without an id is plain text, not a control
+  '[data-cu-select]',    // see setupSelectInput
 ].join(',');
 
 // A toggle is a switch, not a button: a screen reader has to be able to say
 // whether it is on, which role="button" cannot express.
 const SWITCH_SELECTOR = '.toggle';
+const CHECKBOX_SELECTOR = '.check-row[id]';
+// One-of-several choices, whose selected state is otherwise only a colour.
+const PRESSED_SELECTOR = '.seg2-item, .filter-chip, .type-card';
 
 function applyA11ySemantics(root) {
-  const scope = root && root.nodeType === 1 ? root : document;
+  // An element, or the fragment setLiveHtml() is about to render.
+  const scope = root && (root.nodeType === 1 || root.nodeType === 11) ? root : document;
   const nodes = [];
   if (scope.matches && scope.matches(INTERACTIVE_SELECTOR)) nodes.push(scope);
   if (scope.querySelectorAll) nodes.push(...scope.querySelectorAll(INTERACTIVE_SELECTOR));
@@ -482,10 +502,21 @@ function applyA11ySemantics(root) {
       // the source of truth for aria-checked.
       el.setAttribute('aria-checked', el.classList.contains('off') ? 'false' : 'true');
     }
+    const isCheckbox = el.matches(CHECKBOX_SELECTOR);
+    if (isCheckbox) {
+      el.setAttribute('aria-checked', el.querySelector('.checkbox.on') ? 'true' : 'false');
+    }
+    if (el.matches(PRESSED_SELECTOR)) {
+      const on = el.classList.contains('on') || el.classList.contains('sel');
+      el.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    if (el.matches('.advanced-toggle')) {
+      el.setAttribute('aria-expanded', el.classList.contains('open') ? 'true' : 'false');
+    }
     // A real <button> already has all of this; adding role/tabindex to one is
     // noise at best and wrong at worst.
     if (el.tagName === 'BUTTON') continue;
-    if (!el.hasAttribute('role')) el.setAttribute('role', isSwitch ? 'switch' : 'button');
+    if (!el.hasAttribute('role')) el.setAttribute('role', isSwitch ? 'switch' : isCheckbox ? 'checkbox' : 'button');
     if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
   }
 }
@@ -530,6 +561,8 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
   const el = e.target instanceof Element ? e.target.closest(INTERACTIVE_SELECTOR) : null;
   if (!el || el.tagName === 'BUTTON') return;   // native buttons already do this
+  // A real field nested in a control keeps its own keys.
+  if (e.target !== el && e.target.closest('input, textarea, select, button, a[href]')) return;
   if (el.getAttribute('aria-disabled') === 'true') return;
   e.preventDefault();
   el.click();
@@ -544,6 +577,9 @@ function startA11yObserver() {
     for (const record of records) {
       if (record.type === 'attributes') {
         applyA11ySemantics(record.target);
+        // A check row's state lives on the box inside it.
+        const checkRow = record.target.matches('.checkbox') && record.target.closest(CHECKBOX_SELECTOR);
+        if (checkRow) applyA11ySemantics(checkRow);
         continue;
       }
       for (const node of record.addedNodes) {
@@ -648,6 +684,57 @@ function startModalA11yObserver() {
     scrim.dataset.a11yOpen = scrim.classList.contains('open') ? '1' : '0';
     observer.observe(scrim, { attributes: true, attributeFilter: ['class'] });
   });
+}
+
+// Tab stays inside the open dialog. aria-modal only promises that to a screen
+// reader; without this, Tab walked on into the page behind the scrim.
+const TABBABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), '
+  + 'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab') return;
+  const top = topOpenModal();
+  if (!top) return;
+  const modal = top.scrimEl.querySelector('.modal');
+  const stops = [...modal.querySelectorAll(TABBABLE_SELECTOR)].filter((el) => el.getClientRects().length > 0);
+  if (!stops.length) { e.preventDefault(); modal.focus(); return; }
+  const first = stops[0];
+  const last = stops[stops.length - 1];
+  const active = document.activeElement;
+  // Focus on the dialog container itself (a confirm opens that way) counts as
+  // "before the first stop".
+  const outside = !modal.contains(active) || active === modal;
+  if (e.shiftKey ? (outside || active === first) : (!modal.contains(active) || active === last)) {
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+  }
+});
+
+// ---- popup lists (dropdowns and the kebab menu) ---------------------------
+//
+// Both are appended to <body>, far from their trigger in tab order, so focus
+// is moved in on open and handed back on close.
+function wirePopupKeys(pop, itemSelector, close) {
+  const items = [...pop.querySelectorAll(itemSelector)];
+  items.forEach((item) => { item.tabIndex = -1; });
+  pop.addEventListener('keydown', (e) => {
+    const at = items.indexOf(document.activeElement);
+    const go = (i) => items[(i + items.length) % items.length].focus();
+    if (e.key === 'ArrowDown') go(at + 1);
+    else if (e.key === 'ArrowUp') go(at < 0 ? -1 : at - 1);
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(-1);
+    else if (e.key === 'Enter' || e.key === ' ') { if (at >= 0) items[at].click(); }
+    else if (e.key === 'Escape') close();
+    // Back on the trigger, so the browser's own Tab carries on from there.
+    else if (e.key === 'Tab') { close(); return; }
+    else return;
+    e.preventDefault();
+    // Escape must not also close the dialog this popup was opened from.
+    e.stopPropagation();
+  });
+  const start = items.find((item) => item.classList.contains('sel')) || items[0];
+  if (start) start.focus({ preventScroll: pop.scrollHeight <= pop.clientHeight });
 }
 
 const TOAST_ICONS = {
@@ -1984,20 +2071,28 @@ async function loadProfilesTable(opts = {}) {
 
 // ---- kebab context menu ----
 
+let _kebabAnchor = null;
+
 function closeKebabMenu() {
   const existing = document.querySelector('.menu-pop');
+  const hadFocus = !!existing && existing.contains(document.activeElement);
   if (existing) existing.remove();
   document.querySelectorAll('.kebab-btn.open').forEach((b) => b.classList.remove('open'));
+  const anchor = _kebabAnchor;
+  _kebabAnchor = null;
+  if (hadFocus && anchor && document.contains(anchor)) anchor.focus({ preventScroll: true });
 }
 
 function openProfileKebabMenu(anchorBtn, profileId) {
-  const already = anchorBtn.classList.contains('open');
+  // Not the `open` class: a live update re-renders the button without it.
+  const already = _kebabAnchor === anchorBtn;
   closeKebabMenu();
   if (already) return;
   anchorBtn.classList.add('open');
 
   const profile = _lastProfiles.find((p) => p.id === profileId);
   if (!profile) return;
+  _kebabAnchor = anchorBtn;
 
   const items = [
     { icon: '<path d="M4 20l4.2-.7L19 8.5a2 2 0 0 0 0-2.8l-.7-.7a2 2 0 0 0-2.8 0L4.7 15.8 4 20Z"/>', label: t('profiles.menu_edit'), action: 'edit' },
@@ -2017,9 +2112,11 @@ function openProfileKebabMenu(anchorBtn, profileId) {
 
   const pop = document.createElement('div');
   pop.className = 'menu-pop';
+  pop.setAttribute('role', 'menu');
+  pop.setAttribute('aria-label', profile.name);
   pop.innerHTML = items.map((it) => it.divider
-    ? '<div class="menu-divider"></div>'
-    : `<div class="menu-item ${it.danger ? 'danger' : ''}" data-menu-action="${it.action}" ${it.title ? `title="${esc(it.title)}"` : ''}>
+    ? '<div class="menu-divider" role="separator"></div>'
+    : `<div class="menu-item ${it.danger ? 'danger' : ''}" role="menuitem" data-menu-action="${it.action}" ${it.title ? `title="${esc(it.title)}"` : ''}>
          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${it.icon}</svg>
          ${esc(it.label)}
        </div>`
@@ -2029,6 +2126,7 @@ function openProfileKebabMenu(anchorBtn, profileId) {
   const rect = anchorBtn.getBoundingClientRect();
   pop.style.top = `${window.scrollY + rect.bottom + 6}px`;
   pop.style.left = `${Math.min(window.scrollX + rect.right - pop.offsetWidth, window.innerWidth - pop.offsetWidth - 12)}px`;
+  wirePopupKeys(pop, '.menu-item', closeKebabMenu);
 
   pop.querySelectorAll('[data-menu-action]').forEach((item) => {
     item.addEventListener('click', async (e) => {
@@ -2850,12 +2948,28 @@ function clearActivityDateRange() {
 // ---- generic custom <select> replacement ----
 
 function closeAllSelectPops() {
+  const trigger = document.activeElement?.closest?.('.select-pop')?._cuTrigger;
   document.querySelectorAll('.select-pop').forEach((p) => p.remove());
+  if (trigger && document.contains(trigger)) trigger.focus({ preventScroll: true });
   // Every trigger setupSelectInput() wires gets data-cu-select regardless of
   // the CSS class it's styled with (.select-input, .rail-lang, ...). Match on
   // that attribute, not on a class — a trigger left with a dangling `open`
   // class never reopens, since the next click sees isOpen already true.
-  document.querySelectorAll('[data-cu-select].open').forEach((s) => s.classList.remove('open'));
+  document.querySelectorAll('[data-cu-select].open').forEach((s) => {
+    s.classList.remove('open');
+    s.setAttribute('aria-expanded', 'false');
+  });
+}
+
+// "<what it sets>: <current value>". The value alone ("Priority", "EN") does
+// not say what the control is for.
+function labelSelectInput(el) {
+  const cell = el.closest('td');
+  const labelEl = el.closest('.field-group, .field-row, .input-row')?.querySelector('.field-label, .field-title')
+    || (cell && cell.closest('table')?.querySelectorAll('thead th')[cell.cellIndex]);
+  const name = el.dataset.selectLabel ? t(el.dataset.selectLabel) : labelEl?.textContent.trim();
+  const value = el.querySelector('.select-value')?.textContent.trim();
+  if (name) el.setAttribute('aria-label', value ? `${name}: ${value}` : name);
 }
 
 function setupSelectInput(el, options, onChange) {
@@ -2864,24 +2978,38 @@ function setupSelectInput(el, options, onChange) {
   // parameter so a later reassignment (e.g. re-translated labels after a
   // language change) is honored instead of closing over a stale array.
   el.dataset.cuSelect = '1';
+  el.setAttribute('role', 'button');
+  el.setAttribute('tabindex', '0');
+  el.setAttribute('aria-haspopup', 'listbox');
+  el.setAttribute('aria-expanded', 'false');
   function renderValue() {
     const current = el._cuOptions.find((o) => o.value === el.dataset.value) || el._cuOptions[0];
     const span = el.querySelector('.select-value');
     if (span && current) span.textContent = current.label;
+    labelSelectInput(el);
   }
   el._cuOptions = options;
   el._cuRenderValue = renderValue;
   renderValue();
 
+  el.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    if (!el.classList.contains('open')) el.click();
+  });
   el.addEventListener('click', (e) => {
     e.stopPropagation();
     const isOpen = el.classList.contains('open');
     closeAllSelectPops();
     if (isOpen) return;
     el.classList.add('open');
+    el.setAttribute('aria-expanded', 'true');
     const pop = document.createElement('div');
     pop.className = 'select-pop';
-    pop.innerHTML = el._cuOptions.map((o) => `<div class="select-pop-item ${o.value === el.dataset.value ? 'sel' : ''}" data-value="${esc(o.value)}">${esc(o.label)}</div>`).join('');
+    pop.setAttribute('role', 'listbox');
+    pop.setAttribute('aria-label', el.getAttribute('aria-label') || '');
+    pop._cuTrigger = el;
+    pop.innerHTML = el._cuOptions.map((o) => `<div class="select-pop-item ${o.value === el.dataset.value ? 'sel' : ''}" role="option" aria-selected="${o.value === el.dataset.value}" data-value="${esc(o.value)}">${esc(o.label)}</div>`).join('');
     // Appended to <body> as position:fixed rather than nested inside `el`:
     // a trigger inside an overflow:hidden card (.section, .table) would
     // otherwise have its popup clipped by that ancestor.
@@ -2901,6 +3029,7 @@ function setupSelectInput(el, options, onChange) {
     pop.style.left = Math.max(8, left) + 'px';
     const fitsBelow = rect.bottom + 6 + popRect.height <= window.innerHeight - 8;
     pop.style.top = (fitsBelow ? rect.bottom + 6 : Math.max(8, rect.top - popRect.height - 6)) + 'px';
+    wirePopupKeys(pop, '.select-pop-item', closeAllSelectPops);
     pop.querySelectorAll('.select-pop-item').forEach((item) => {
       item.addEventListener('click', (ev) => {
         ev.stopPropagation();
@@ -2928,6 +3057,12 @@ document.addEventListener('scroll', (e) => {
 window.addEventListener('resize', () => closeAllSelectPops());
 
 // ---- Settings ----
+
+const PROFILE_SORT_OPTIONS = () => [
+  { value: 'priority', label: t('profiles.sort_priority') },
+  { value: 'name', label: t('profiles.sort_name') },
+  { value: 'usage', label: t('profiles.sort_usage') },
+];
 
 const UPDATE_MODE_OPTIONS = () => [
   { value: 'auto_install', label: t('settings.updates.mode_auto_install') },
@@ -3672,16 +3807,16 @@ function wireScrimClickOutside(scrimEl, closeFn) {
 // button and clicking the backdrop, so anyone working from the keyboard is
 // stuck in the dialog. Closes ONE modal per press — the last opened — so a
 // confirm layered over a detail view does not dismiss both at once.
+function topOpenModal() {
+  return _dismissibleModals.findLast(({ scrimEl }) => scrimEl.classList.contains('open'));
+}
+
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
-  for (let i = _dismissibleModals.length - 1; i >= 0; i--) {
-    const { scrimEl, closeFn } = _dismissibleModals[i];
-    if (scrimEl.classList.contains('open')) {
-      closeFn();
-      e.stopPropagation();
-      return;
-    }
-  }
+  const top = topOpenModal();
+  if (!top) return;
+  top.closeFn();
+  e.stopPropagation();
 });
 
 function openModal() {
@@ -4407,11 +4542,7 @@ document.querySelectorAll('#profileStatusFilters .filter-chip').forEach((chip) =
     loadProfilesTable();
   });
 });
-setupSelectInput(document.getElementById('profileSortSelect'), [
-  { value: 'priority', label: t('profiles.sort_priority') },
-  { value: 'name', label: t('profiles.sort_name') },
-  { value: 'usage', label: t('profiles.sort_usage') },
-], (value) => { _profileSort = value; loadProfilesTable(); });
+setupSelectInput(document.getElementById('profileSortSelect'), PROFILE_SORT_OPTIONS(), (value) => { _profileSort = value; loadProfilesTable(); });
 
 // Activity page: export + date range
 document.getElementById('activityExportBtn').addEventListener('click', exportActivityLog);
@@ -4729,7 +4860,7 @@ setupSelectInput(document.getElementById('pd_codex_model'), CODEX_MODEL_OPTIONS(
 setupSelectInput(document.getElementById('pd_codex_reasoning'), CODEX_REASONING_OPTIONS(), () => {});
 updateCodexModelHelp('f');
 updateCodexModelHelp('pd');
-document.querySelectorAll('.stepper-btn').forEach((btn) => {
+document.querySelectorAll('.stepper-btn[data-step]').forEach((btn) => {
   btn.addEventListener('click', () => {
     const targetId = btn.dataset.step;
     const valEl = document.getElementById(`${targetId}_val`);
