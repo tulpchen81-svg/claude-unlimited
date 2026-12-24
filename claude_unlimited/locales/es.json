@@ -723,5 +723,22 @@
   "a11y.increase_threshold": "Aumentar el umbral de cambio",
   "a11y.decrease_priority": "Reducir la prioridad",
   "a11y.increase_priority": "Aumentar la prioridad",
-  "a11y.sort_by": "Ordenar por"
+  "a11y.sort_by": "Ordenar por",
+  "a11y.main_nav": "Principal",
+  "a11y.profile_actions": "Acciones de {name}",
+  "a11y.show_key": "Mostrar la clave",
+  "a11y.view_percent": "Porcentaje",
+  "a11y.view_tokens": "Tokens",
+  "a11y.view_bars": "Barras",
+  "a11y.view_round": "Circular",
+  "a11y.color_blue": "Azul",
+  "a11y.color_green": "Verde",
+  "a11y.color_amber": "Ámbar",
+  "a11y.color_purple": "Morado",
+  "a11y.color_pink": "Rosa",
+  "a11y.color_teal": "Turquesa",
+  "a11y.color_red": "Rojo",
+  "a11y.color_yellow": "Amarillo",
+  "a11y.color_indigo": "Índigo",
+  "a11y.color_gray": "Gris"
 }

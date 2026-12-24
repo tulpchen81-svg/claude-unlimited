@@ -723,5 +723,22 @@
   "a11y.increase_threshold": "Crește pragul de comutare",
   "a11y.decrease_priority": "Scade prioritatea",
   "a11y.increase_priority": "Crește prioritatea",
-  "a11y.sort_by": "Sortează după"
+  "a11y.sort_by": "Sortează după",
+  "a11y.main_nav": "Principal",
+  "a11y.profile_actions": "Acțiuni pentru {name}",
+  "a11y.show_key": "Afișează cheia",
+  "a11y.view_percent": "Procent",
+  "a11y.view_tokens": "Tokenuri",
+  "a11y.view_bars": "Bare",
+  "a11y.view_round": "Circular",
+  "a11y.color_blue": "Albastru",
+  "a11y.color_green": "Verde",
+  "a11y.color_amber": "Chihlimbar",
+  "a11y.color_purple": "Violet",
+  "a11y.color_pink": "Roz",
+  "a11y.color_teal": "Turcoaz",
+  "a11y.color_red": "Roșu",
+  "a11y.color_yellow": "Galben",
+  "a11y.color_indigo": "Indigo",
+  "a11y.color_gray": "Gri"
 }

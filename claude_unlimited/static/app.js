@@ -175,6 +175,7 @@ function applyTranslations() {
   document.querySelectorAll('[data-i18n-aria-label]').forEach((el) => {
     el.setAttribute('aria-label', t(el.dataset.i18nAriaLabel));
   });
+  applyA11ySemantics(document);   // names taken from a title just translated
   // Built in JS from a placeholder string, so data-i18n can't retranslate it.
   renderParityBanner();
 }
@@ -188,7 +189,6 @@ async function loadLocales() {
     setupSelectInput(select, available.map((code) => ({ value: code, label: names[code] || code })), (code) => setLanguage(code));
     if (railSelect) {
       railSelect.dataset.value = current;
-      railSelect.title = 'Language';
       setupSelectInput(railSelect, available.map((code) => ({ value: code, label: code.toUpperCase() })), (code) => setLanguage(code));
     }
     await setLanguage(current, { persist: false });
@@ -200,6 +200,7 @@ async function loadLocales() {
 async function setLanguage(code, { persist } = { persist: true }) {
   const { strings } = await api(`/api/locales/${encodeURIComponent(code)}`);
   _strings = strings;
+  document.documentElement.lang = code;
   applyTranslations();
   renderDaemonStatus();
   renderNotifList();
@@ -496,7 +497,29 @@ const INTERACTIVE_SELECTOR = [
 const SWITCH_SELECTOR = '.toggle';
 const CHECKBOX_SELECTOR = '.check-row[id]';
 // One-of-several choices, whose selected state is otherwise only a colour.
-const PRESSED_SELECTOR = '.seg2-item, .filter-chip, .type-card';
+const PRESSED_SELECTOR = '.seg2-item, .filter-chip, .type-card, .seg-btn, .mini-chart-opt, .mini-metric-opt';
+// Drawn as an icon or a symbol; the tooltip is the only words they have.
+const TITLE_NAMED_SELECTOR = '.seg2-item[title], .mini-chart-opt[title], .mini-metric-opt[title]';
+const HEADING_LEVELS = [
+  ['.brand, .page-title', 1],
+  ['.section-title, .panel-title, .modal-title', 2],
+  ['.chart-title', 3],
+];
+
+let _a11yIdSeq = 0;
+function a11yId(el) {
+  if (!el.id) el.id = `a11y-${++_a11yIdSeq}`;
+  return el.id;
+}
+
+// Names a switch or field after the label printed beside it. Pointing at the
+// label rather than copying it means a language change needs no second pass.
+function labelFromRow(el) {
+  if (el.hasAttribute('aria-label') || el.hasAttribute('aria-labelledby')) return;
+  const label = el.closest('.field-group, .field-row, .toggle-row, .notif-row')
+    ?.querySelector('.field-label, .field-title, .toggle-row-title');
+  if (label) el.setAttribute('aria-labelledby', a11yId(label));
+}
 
 function applyA11ySemantics(root) {
   // An element, or the fragment setLiveHtml() is about to render.
@@ -504,12 +527,35 @@ function applyA11ySemantics(root) {
   const nodes = [];
   if (scope.matches && scope.matches(INTERACTIVE_SELECTOR)) nodes.push(scope);
   if (scope.querySelectorAll) nodes.push(...scope.querySelectorAll(INTERACTIVE_SELECTOR));
+  scope.querySelectorAll('input.text-input').forEach(labelFromRow);
+  for (const [selector, level] of HEADING_LEVELS) {
+    scope.querySelectorAll(selector).forEach((el) => {
+      // Some titles share their line with a toggle; only the words are the heading.
+      const words = el.querySelector(':scope > [data-i18n]') || el;
+      words.setAttribute('role', 'heading');
+      words.setAttribute('aria-level', String(level));
+    });
+  }
   for (const el of nodes) {
     const isSwitch = el.matches(SWITCH_SELECTOR);
     if (isSwitch) {
       // `.off` is how this codebase stores a toggle's state, so it is also
       // the source of truth for aria-checked.
       el.setAttribute('aria-checked', el.classList.contains('off') ? 'false' : 'true');
+      labelFromRow(el);
+    }
+    if (el.matches(TITLE_NAMED_SELECTOR)) el.setAttribute('aria-label', el.title);
+    if (el.matches('.rail-item, .set-nav-item')) {
+      if (el.classList.contains('active')) el.setAttribute('aria-current', el.matches('.rail-item') ? 'page' : 'true');
+      else el.removeAttribute('aria-current');
+    }
+    if (el.matches('.btn')) {
+      if (el.classList.contains('btn-disabled')) el.setAttribute('aria-disabled', 'true');
+      else el.removeAttribute('aria-disabled');
+    }
+    if (el.matches('.kebab-btn')) {
+      el.setAttribute('aria-haspopup', 'menu');
+      el.setAttribute('aria-expanded', el.classList.contains('open') ? 'true' : 'false');
     }
     const isCheckbox = el.matches(CHECKBOX_SELECTOR);
     if (isCheckbox) {
@@ -1792,8 +1838,8 @@ function renderProfileCard(p) {
       <div class="p-foot">
         <div class="p-foot-spacer"></div>
         <span>${p.automatic ? esc(t('profile.auto_rotation_on')) : esc(t('profile.manual_only'))}</span>
-        <div class="toggle ${p.enabled ? '' : 'off'} toggle-enabled"><div class="toggle-knob"></div></div>
-        <div class="kebab-btn" data-action="kebab">
+        <div class="toggle ${p.enabled ? '' : 'off'} toggle-enabled" aria-label="${esc(`${p.name}: ${t('stat.enabled')}`)}"><div class="toggle-knob"></div></div>
+        <div class="kebab-btn" data-action="kebab" aria-label="${esc(t('a11y.profile_actions').replace('{name}', () => p.name))}">
           <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>
         </div>
       </div>
@@ -1888,20 +1934,20 @@ function renderProfileTableRow(p) {
     // Only show a label word when there is a real one (a codex window
     // duration) — the column header already says "5h"/"7d" for oauth, and
     // this column is narrow.
-    const labelSpan = rawLabel ? `<span style="color:var(--text-faint);font-size:10px;">${esc(rawLabel)}</span>` : '';
-    const resetRow = resetsAt ? `<div class="bar-label-row" style="margin:3px 0 0;font-size:10px;color:var(--text-faint);">${resetsInLabel(resetsAt)}</div>` : '';
+    const labelSpan = rawLabel ? `<span style="color:var(--text-faint);font-size:var(--fs-micro);">${esc(rawLabel)}</span>` : '';
+    const resetRow = resetsAt ? `<div class="bar-label-row" style="margin:3px 0 0;font-size:var(--fs-micro);color:var(--text-faint);">${resetsInLabel(resetsAt)}</div>` : '';
     return has
       ? `<div class="bar-cell"><div class="bar-label-row">${phoneLabel}${labelSpan}<span class="mono-num" style="color:${fillColor}">${pct}%</span></div>
           <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, pct)}%;background:${fillColor}"></div>
           ${marker}</div>${resetRow}</div>`
-      : `<div class="bar-cell"><div class="bar-label-row">${phoneLabel}${labelSpan}<span class="mono-num" style="color:var(--text-faint);font-size:10px;">${esc(t('profile.not_observed'))}</span></div>
+      : `<div class="bar-cell"><div class="bar-label-row">${phoneLabel}${labelSpan}<span class="mono-num" style="color:var(--text-faint);font-size:var(--fs-micro);">${esc(t('profile.not_observed'))}</span></div>
           <div class="bar-track">${marker}</div>${resetRow}</div>`;
   };
 
   // API keys have no session-based rate-limit window, so tokens and
   // estimated cost take over these same two column slots.
   const usageCell = (label, value) =>
-    `<div class="bar-cell"><div class="bar-label-row"><span style="color:var(--text-dim);font-size:10px;">${esc(label)}</span></div>
+    `<div class="bar-cell"><div class="bar-label-row"><span style="color:var(--text-dim);font-size:var(--fs-micro);">${esc(label)}</span></div>
       <div class="mono-num" style="font-size:13px;">${esc(value)}</div></div>`;
 
   // The second column keeps its grid slot even with no second window — this
@@ -1934,8 +1980,8 @@ function renderProfileTableRow(p) {
       </div>
       <div class="priority-cell"><span class="cell-label">${esc(t('profiles.sort_priority'))}</span><div class="priority-num">${p.priority}</div></div>
       <div class="row-actions">
-        <div class="toggle ${p.enabled ? '' : 'off'} toggle-enabled"><div class="toggle-knob"></div></div>
-        <div class="kebab-btn" data-action="kebab">
+        <div class="toggle ${p.enabled ? '' : 'off'} toggle-enabled" aria-label="${esc(`${p.name}: ${t('stat.enabled')}`)}"><div class="toggle-knob"></div></div>
+        <div class="kebab-btn" data-action="kebab" aria-label="${esc(t('a11y.profile_actions').replace('{name}', () => p.name))}">
           <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>
         </div>
       </div>
@@ -3004,6 +3050,7 @@ function labelSelectInput(el) {
   const name = el.dataset.selectLabel ? t(el.dataset.selectLabel) : labelEl?.textContent.trim();
   const value = el.querySelector('.select-value')?.textContent.trim();
   if (name) el.setAttribute('aria-label', value ? `${name}: ${value}` : name);
+  if (el.id === 'railLangSelect') el.title = name;
 }
 
 function setupSelectInput(el, options, onChange) {
@@ -3730,7 +3777,19 @@ function resetAllProfiles() {
 
 // Must stay in sync with profiles.py's _TAG_COLORS — that server-side
 // allowlist accepts or rejects whatever a save sends from here.
-const TAG_COLORS = ['#43C6FF', '#35D07F', '#FFB020', '#C97BFF', '#FF5FA6', '#2FD9C4', '#FF5C5C', '#FFD93D', '#6C8EFF', '#5C5C63'];
+const TAG_COLOR_NAMES = {
+  '#43C6FF': 'a11y.color_blue',
+  '#35D07F': 'a11y.color_green',
+  '#FFB020': 'a11y.color_amber',
+  '#C97BFF': 'a11y.color_purple',
+  '#FF5FA6': 'a11y.color_pink',
+  '#2FD9C4': 'a11y.color_teal',
+  '#FF5C5C': 'a11y.color_red',
+  '#FFD93D': 'a11y.color_yellow',
+  '#6C8EFF': 'a11y.color_indigo',
+  '#5C5C63': 'a11y.color_gray',
+};
+const TAG_COLORS = Object.keys(TAG_COLOR_NAMES);
 let _selectedType = 'oauth';
 let _selectedAuthMode = 'api_key';
 // codex's sub-choice (chatgpt_subscription vs api_key), kept separate from
@@ -3749,7 +3808,9 @@ let _selectedLtPlan = '';
 // since they edit different Profiles (or a not-yet-created one).
 function renderTagRow(elId, selected, onSelect) {
   const el = document.getElementById(elId);
-  el.innerHTML = TAG_COLORS.map((c) => `<button type="button" class="tag-dot ${c === selected ? 'sel' : ''}" style="background:${c}" data-color="${c}"></button>`).join('');
+  el.setAttribute('role', 'group');
+  el.setAttribute('aria-label', t('modal.add_profile.tag_color_label'));
+  el.innerHTML = TAG_COLORS.map((c) => `<button type="button" class="tag-dot ${c === selected ? 'sel' : ''}" style="background:${c}" data-color="${c}" aria-label="${esc(t(TAG_COLOR_NAMES[c]))}" aria-pressed="${c === selected}"></button>`).join('');
   el.querySelectorAll('.tag-dot').forEach((dot) => {
     dot.addEventListener('click', () => onSelect(selected === dot.dataset.color ? null : dot.dataset.color));
   });
@@ -4636,13 +4697,15 @@ document.getElementById('cancelBtn').addEventListener('click', closeModal);
 document.getElementById('cancelBtn2').addEventListener('click', closeModal);
 document.getElementById('saveBtn').addEventListener('click', submitProfile);
 document.getElementById('importBtn').addEventListener('click', importCurrentLogin);
-document.getElementById('credentialEyeBtn').addEventListener('click', () => {
+document.getElementById('credentialEyeBtn').addEventListener('click', (e) => {
   const input = document.getElementById('f_credential');
   input.type = input.type === 'password' ? 'text' : 'password';
+  e.currentTarget.setAttribute('aria-pressed', String(input.type === 'text'));
 });
-document.getElementById('codexCredentialEyeBtn').addEventListener('click', () => {
+document.getElementById('codexCredentialEyeBtn').addEventListener('click', (e) => {
   const input = document.getElementById('f_codex_credential');
   input.type = input.type === 'password' ? 'text' : 'password';
+  e.currentTarget.setAttribute('aria-pressed', String(input.type === 'text'));
 });
 document.querySelectorAll('.type-card').forEach((card) => {
   card.addEventListener('click', () => selectType(card.dataset.typeCard));

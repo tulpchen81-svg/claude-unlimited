@@ -723,5 +723,22 @@
   "a11y.increase_threshold": "Increase switch threshold",
   "a11y.decrease_priority": "Decrease priority",
   "a11y.increase_priority": "Increase priority",
-  "a11y.sort_by": "Sort by"
+  "a11y.sort_by": "Sort by",
+  "a11y.main_nav": "Main",
+  "a11y.profile_actions": "Actions for {name}",
+  "a11y.show_key": "Show key",
+  "a11y.view_percent": "Percent",
+  "a11y.view_tokens": "Tokens",
+  "a11y.view_bars": "Bars",
+  "a11y.view_round": "Round",
+  "a11y.color_blue": "Blue",
+  "a11y.color_green": "Green",
+  "a11y.color_amber": "Amber",
+  "a11y.color_purple": "Purple",
+  "a11y.color_pink": "Pink",
+  "a11y.color_teal": "Teal",
+  "a11y.color_red": "Red",
+  "a11y.color_yellow": "Yellow",
+  "a11y.color_indigo": "Indigo",
+  "a11y.color_gray": "Gray"
 }

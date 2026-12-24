@@ -95,3 +95,30 @@ def test_phone_layout_comes_last_in_the_stylesheet():
     css = PAGE[PAGE.index("<style>"):PAGE.index("</style>")]
     phone = css.rindex("@media (max-width: 760px)")
     assert re.search(r"\n  \}\n$", css[phone:]) and css[phone:].count("\n  }\n") == 1
+
+
+def test_no_text_is_set_below_eleven_pixels():
+    sizes = [float(n) for n in re.findall(r"(?:font-size: ?|--fs-[a-z]+: )([\d.]+)px", PAGE + APP_JS)]
+    assert sizes
+    assert min(sizes) >= 11
+
+
+def test_profile_controls_say_which_account_they_act_on():
+    rows = re.findall(r'<div class="(?:kebab-btn"|toggle [^\n]*? toggle-enabled")[^\n]*', APP_JS)
+    assert len(rows) == 4   # a switch and a menu button, on the card and in the table
+    assert all('aria-label="${esc(' in r and "p.name" in r for r in rows)
+
+
+def test_every_switch_in_the_page_has_a_label_beside_it():
+    """labelFromRow() names a switch from the title in its row; one placed
+    outside such a row would be announced as just "switch"."""
+    for m in re.finditer(r'<div class="toggle(?: off)?" id="(\w+)"', PAGE):
+        before = PAGE[:m.start()]
+        row = max(before.rfind('class="field-row'), before.rfind('class="toggle-row"'))
+        assert re.search(r'class="(?:field-title|toggle-row-title)"', before[row:]), m.group(1)
+
+
+def test_nothing_but_overlays_floats_over_the_page():
+    """Fixed links used to sit on top of the usage figures."""
+    fixed = set(re.findall(r"\n  \.([\w-]+) \{[^}]*position: fixed", PAGE[:PAGE.index("</style>")]))
+    assert fixed <= {"ambient-glow", "cursor-glow", "modal-scrim", "toast-container", "js-tooltip", "select-pop"}
