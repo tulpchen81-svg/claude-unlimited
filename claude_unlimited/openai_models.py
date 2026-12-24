@@ -706,8 +706,6 @@ def codex_profile_windows(profile, parity=None, catalogue: Optional[Catalogue] =
     reports the default target."""
     from . import gpt_windows
 
-    auth_mode = getattr(profile, "auth_mode", None)
-    base_url = getattr(profile, "base_url", None)
     override = getattr(profile, "codex_model", None)
     effort = getattr(profile, "codex_reasoning_effort", None)
     claude_ids: list = [None]
@@ -728,8 +726,8 @@ def codex_profile_windows(profile, parity=None, catalogue: Optional[Catalogue] =
             model = override
         if model and model not in targets:
             targets.append(model)
-    infos = [gpt_windows.window_for(m, auth_mode, base_url) for m in targets] \
-        or [gpt_windows.window_for(None, auth_mode, base_url)]
+    infos = [gpt_windows.window_for_profile(m, profile) for m in targets] \
+        or [gpt_windows.window_for_profile(None, profile)]
     tightest = min(infos, key=lambda i: i.budget)
     return {
         "models": [i.model for i in infos],

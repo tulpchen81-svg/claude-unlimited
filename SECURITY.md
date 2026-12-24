@@ -13,7 +13,7 @@ Claude Unlimited defends against:
 Claude Unlimited does **not** defend against:
 
 - **Someone with your OS user account already logged in.** Filesystem-level access to `~/.claude-unlimited` and your OS's secret store is the same trust boundary every local credential manager (browser password store, `gh` CLI, `git credential` helpers) relies on. If your machine is compromised at that level, this project's security model doesn't add protection beyond what those already assume.
-- **A malicious or compromised upstream gateway you've configured as an API/gateway Profile.** You're choosing what to point a Profile's `base_url` at; the daemon substitutes credentials into whatever you configured. An API Profile may also use plain `http://` to any address you enter; that traffic, including the key, is unencrypted.
+- **A malicious or compromised upstream gateway you've configured as an API/gateway Profile.** You're choosing what to point a Profile's `base_url` at; the daemon substitutes credentials into whatever you configured. An API or OpenAI-compatible Profile may also use plain `http://` to any address you enter; that traffic, including the key, is unencrypted.
 
 ## What never leaves your machine
 

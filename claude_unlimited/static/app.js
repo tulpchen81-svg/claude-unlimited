@@ -1307,7 +1307,15 @@ function liveAgentsPill(p) {
   return `<span class="live-agents-pill" title="${esc(t('profiles.live_agents_title'))}">${esc(t('profiles.live_agents_tag').replace('{n}', String(p.live_agents)))}</span>`;
 }
 
+// A codex-kind Profile on another provider's Chat Completions endpoint: one
+// fixed model, no GPT mapping. See wire_formats.py.
+const CHAT_WIRE_FORMAT = 'openai_chat_completions';
+function isOpenAICompatible(p) {
+  return p.wire_format === CHAT_WIRE_FORMAT;
+}
+
 function planBadge(p) {
+  if (isOpenAICompatible(p)) return `<span class="plan-badge codex"><span>${esc(t('profiles.kind_compatible'))}</span></span>`;
   if (p.kind === 'codex') {
     // An api_key codex Profile is a raw OpenAI API key — there's no ChatGPT
     // plan tier to show for it at all, so it gets its own label instead of
@@ -1739,6 +1747,7 @@ let _profileStatusFilter = 'all';
 let _profileSort = 'priority';
 
 function oauthKindLabel(p) {
+  if (isOpenAICompatible(p)) return `${t('profiles.kind_compatible')} · ${esc(p.codex_model || '')} · ${esc(p.base_url || '')}`;
   if (p.kind === 'codex') {
     return p.auth_mode === 'chatgpt_subscription'
       ? t('profiles.kind_codex_chatgpt')
@@ -2204,8 +2213,16 @@ function openProfileDetailModal(profileId) {
 
   document.getElementById('pd_codex_fields').style.display = isCodex ? '' : 'none';
   if (isCodex) loadCodexMapping();
-  document.getElementById('pd_codex_base_url_wrap').style.display = codexIsApiKey ? '' : 'none';
-  document.getElementById('pd_codex_credential_wrap').style.display = codexIsApiKey ? '' : 'none';
+  const compatible = isOpenAICompatible(p);
+  document.getElementById('pd_codex_base_url_wrap').style.display = codexIsApiKey && !compatible ? '' : 'none';
+  document.getElementById('pd_codex_credential_wrap').style.display = codexIsApiKey && !compatible ? '' : 'none';
+  document.getElementById('pd_codex_model_wrap').style.display = compatible ? 'none' : '';
+  document.getElementById('pd_codex_mapping_wrap').style.display = compatible ? 'none' : '';
+  document.getElementById('pd_chat_fields').style.display = compatible ? 'contents' : 'none';
+  document.getElementById('pd_chat_base_url').value = p.base_url || '';
+  document.getElementById('pd_chat_credential').value = ''; // never pre-filled, same reason as pd_credential_input
+  document.getElementById('pd_chat_model').value = p.codex_model || '';
+  document.getElementById('pd_chat_context').value = p.context_window || '';
   document.getElementById('pd_codex_home_row').style.display = (isCodex && p.auth_mode === 'chatgpt_subscription') ? '' : 'none';
   if (isCodex) {
     document.getElementById('pd_codex_base_url_input').value = p.base_url || '';
@@ -2314,7 +2331,10 @@ async function saveProfileDetail() {
   } else {
     payload.switch_threshold = Number(document.getElementById('pd_threshold_val').textContent);
   }
-  if (isCodex) {
+  const compatible = isOpenAICompatible(p);
+  if (compatible) {
+    Object.assign(payload, readChatFields('pd'));
+  } else if (isCodex) {
     payload.codex_model = document.getElementById('pd_codex_model').dataset.value || null;
     payload.codex_reasoning_effort = document.getElementById('pd_codex_reasoning').dataset.value || null;
     if (codexIsApiKey) payload.base_url = document.getElementById('pd_codex_base_url_input').value.trim() || null;
@@ -2328,7 +2348,8 @@ async function saveProfileDetail() {
   }
 
   const newCredential = isApi ? document.getElementById('pd_credential_input').value.trim()
-    : codexIsApiKey ? document.getElementById('pd_codex_credential_input').value.trim() : '';
+    : compatible ? document.getElementById('pd_chat_credential').value.trim()
+      : codexIsApiKey ? document.getElementById('pd_codex_credential_input').value.trim() : '';
   if (newCredential) {
     try {
       await api(`/api/profiles/${_pdProfileId}/credential`, { method: 'POST', body: JSON.stringify({ credential: newCredential }) });
@@ -3614,15 +3635,18 @@ function selectType(type) {
   document.getElementById('f_codex_authmode_wrap').style.display = type === 'codex' ? '' : 'none';
   const codexChatgpt = type === 'codex' && _selectedCodexAuthMode === 'chatgpt_subscription';
   const codexApiKey = type === 'codex' && _selectedCodexAuthMode === 'api_key';
+  // 'compatible' is stored as auth_mode api_key plus a wire_format.
+  const compatible = type === 'codex' && _selectedCodexAuthMode === 'compatible';
   document.getElementById('codexAddAccountPane').style.display = codexChatgpt ? '' : 'none';
 
   // manualPane (name + credential + advanced settings) covers 'api' and
   // codex's api_key sub-choice. A chatgpt_subscription codex account is
   // CLI-only, like oauth's add-account flow (see codexAddAccountPane), so it
   // never uses this form.
-  document.getElementById('manualPane').style.display = (type === 'api' || codexApiKey) ? '' : 'none';
+  document.getElementById('manualPane').style.display = (type === 'api' || codexApiKey || compatible) ? '' : 'none';
   document.getElementById('f_base_url_wrap').style.display = type === 'api' ? '' : 'none';
   document.getElementById('f_codex_base_url_wrap').style.display = codexApiKey ? '' : 'none';
+  document.getElementById('f_chat_fields').style.display = compatible ? 'contents' : 'none';
   document.getElementById('f_authmode_wrap').style.display = type === 'api' ? '' : 'none';
   document.getElementById('f_credential_wrap').style.display = type === 'api' ? '' : 'none';
   document.getElementById('f_codex_credential_wrap').style.display = codexApiKey ? '' : 'none';
@@ -3633,8 +3657,8 @@ function selectType(type) {
   // either way, but codexChatgpt's parent (manualPane) stays hidden — that
   // account is CLI-created with no submit path here, so its overrides are
   // set afterward from the Edit menu.
-  document.getElementById('f_codex_model_wrap').style.display = type === 'codex' ? '' : 'none';
-  document.getElementById('f_codex_mapping_wrap').style.display = type === 'codex' ? '' : 'none';
+  document.getElementById('f_codex_model_wrap').style.display = type === 'codex' && !compatible ? '' : 'none';
+  document.getElementById('f_codex_mapping_wrap').style.display = type === 'codex' && !compatible ? '' : 'none';
   if (type === 'codex') loadCodexMapping();
   // API keys have no session-% concept, so an absolute token budget takes
   // switch_threshold's slot — the same swap as the Profile Detail modal and
@@ -3698,6 +3722,7 @@ function openModal() {
   document.getElementById('f_credential').value = '';
   document.getElementById('f_codex_base_url').value = '';
   document.getElementById('f_codex_credential').value = '';
+  ['f_chat_base_url', 'f_chat_credential', 'f_chat_model', 'f_chat_context'].forEach((id) => { document.getElementById(id).value = ''; });
   document.getElementById('f_default_model').value = '';
   document.getElementById('f_force_model').value = '';
   document.getElementById('f_budget').value = '';
@@ -3732,6 +3757,18 @@ function closeModal() {
   document.getElementById('f_error').style.display = 'none';
 }
 
+// The OpenAI-compatible fields of the Add Profile ('f') or detail ('pd') form.
+function readChatFields(prefix) {
+  const value = (name) => document.getElementById(`${prefix}_chat_${name}`).value.trim();
+  const context = value('context').replace(/[\s,._]/g, '');
+  return {
+    base_url: value('base_url') || null,
+    codex_model: value('model') || null,
+    // Not a number stays a string, so the daemon refuses it by name.
+    context_window: context === '' ? null : (/^\d+$/.test(context) ? Number(context) : context),
+  };
+}
+
 async function submitProfile() {
   if (_selectedType === 'import') {
     await importCurrentLogin();
@@ -3747,7 +3784,8 @@ async function submitProfile() {
   const payload = {
     name: document.getElementById('f_name').value,
     kind,
-    credential: kind === 'codex' ? document.getElementById('f_codex_credential').value : document.getElementById('f_credential').value,
+    credential: kind === 'codex' && _selectedCodexAuthMode === 'compatible' ? document.getElementById('f_chat_credential').value
+      : kind === 'codex' ? document.getElementById('f_codex_credential').value : document.getElementById('f_credential').value,
     switch_threshold: Number(document.getElementById('f_threshold_val').textContent),
     priority: Number(document.getElementById('f_priority_val').textContent),
     automatic: !document.getElementById('f_automatic_toggle').classList.contains('off'),
@@ -3768,7 +3806,11 @@ async function submitProfile() {
     const tokenThresholdRaw = document.getElementById('f_token_threshold').value.trim();
     if (tokenThresholdRaw) payload.token_threshold = Math.round(Number(tokenThresholdRaw));
   }
-  if (kind === 'codex') {
+  if (kind === 'codex' && _selectedCodexAuthMode === 'compatible') {
+    payload.auth_mode = 'api_key';
+    payload.wire_format = CHAT_WIRE_FORMAT;
+    Object.assign(payload, readChatFields('f'));
+  } else if (kind === 'codex') {
     payload.auth_mode = 'api_key';
     const bu = document.getElementById('f_codex_base_url').value;
     if (bu) payload.base_url = bu;

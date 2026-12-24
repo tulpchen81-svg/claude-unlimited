@@ -521,6 +521,12 @@ def _fetch_parity_labels(host: str, port: int, token: str, timeout: float = 2.0)
     return out
 
 
+def _is_openai_compatible(profile) -> bool:
+    """A Chat Completions profile: kind "codex", but served by one model of
+    the user's choosing, so none of the Claude | GPT labels describe it."""
+    return getattr(profile, "wire_format", None) == "openai_chat_completions"
+
+
 def _apply_model_labels(forced_profile, enabled_profiles=None,
                         host=None, port=None, token=None) -> None:
     """Relabel Claude Code's `/model` picker to match what will really serve.
@@ -550,11 +556,20 @@ def _apply_model_labels(forced_profile, enabled_profiles=None,
     parity list with extra rows advertises them via /v1/models but Claude
     Code's picker can relabel at most these four — see the README note."""
     kind = getattr(forced_profile, "kind", None)
+    if _is_openai_compatible(forced_profile):
+        # One model serves every tier, and it is the user's own choice.
+        for tier in _CODEX_MODEL_LABELS:
+            tier_id = _newest_fable_id() if tier == "FABLE" else _MODEL_TIER_IDS[tier]
+            for suffix, value in (("", tier_id), ("_NAME", forced_profile.codex_model),
+                                  ("_DESCRIPTION", f"Served by {forced_profile.name}")):
+                os.environ.setdefault(f"ANTHROPIC_DEFAULT_{tier}_MODEL{suffix}", value)
+        return
     if forced_profile is not None:
         labels = _CODEX_MODEL_LABELS if kind == "codex" else None
         codex_pinned = kind == "codex"
     else:
-        has_codex = any(getattr(p, "kind", None) == "codex" for p in (enabled_profiles or []))
+        has_codex = any(getattr(p, "kind", None) == "codex" and not _is_openai_compatible(p)
+                        for p in (enabled_profiles or []))
         # An all-Claude pool never mislabels anything; leave it native.
         labels = _MIXED_MODEL_LABELS if has_codex else None
         codex_pinned = False

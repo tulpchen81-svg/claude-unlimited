@@ -483,8 +483,9 @@ def run(profile: Profile, stored_credential: str, body: bytes,
     except (json.JSONDecodeError, KeyError) as exc:
         raise OpenAIBridgeError(f"Stored codex credential is malformed: {exc}") from exc
 
+    is_chat = profile.wire_format == wire_formats.OPENAI_CHAT_COMPLETIONS
     is_subscription = profile.auth_mode != "api_key"
-    if is_subscription:
+    if is_subscription and not is_chat:
         cred = _refresh_if_needed(profile, cred)
 
     try:
@@ -492,13 +493,19 @@ def run(profile: Profile, stored_credential: str, body: bytes,
     except json.JSONDecodeError as exc:
         raise OpenAIBridgeError(f"Request body was not valid JSON: {exc}") from exc
 
+    if is_chat:
+        # Another provider entirely; nothing below (Codex identity, model
+        # mapping and ladder, conversation ids) applies to it.
+        from . import chat_bridge
+        return chat_bridge.run(profile, stored_credential, anthropic_body, body, timeout)
+
     target = map_model(
         anthropic_body.get("model"),
         override_model=profile.codex_model,
         override_reasoning_effort=profile.codex_reasoning_effort,
         parity=parity,
     )
-    fmt = wire_formats.get(getattr(profile, "wire_format", None))
+    fmt = wire_formats.get(profile.wire_format)
     if is_subscription:
         url = CHATGPT_BACKEND_URL
     else:

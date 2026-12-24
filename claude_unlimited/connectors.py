@@ -63,7 +63,7 @@ CONNECTORS: dict[str, ConnectorSpec] = {
         kind="codex",
         display_name="Codex (ChatGPT / OpenAI)",
         auth_modes=("api_key", "chatgpt_subscription"),
-        profile_fields=("codex_home", "codex_model", "codex_reasoning_effort"),
+        profile_fields=("codex_home", "codex_model", "codex_reasoning_effort", "wire_format", "context_window"),
         quota_style="percent",
         models_provider=_codex_models,
     ),

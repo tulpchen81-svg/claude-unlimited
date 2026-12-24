@@ -609,7 +609,7 @@ class RequestGuard:
 def _request_guard(body: bytes, parsed: Optional[dict], pool: Pool) -> Optional[RequestGuard]:
     """Which codex Profiles cannot hold this conversation.
 
-    Stage 1 is free: a body under gpt_windows.CERTAINLY_FITS_BYTES cannot
+    Stage 1 is free: a body under gpt_windows.certainly_fits_bytes() cannot
     exceed any codex budget, so the common case parses nothing and returns
     None — which is also the answer for a pool with no codex Profile, and
     for anything that is not a /v1/messages turn (the caller's check).
@@ -620,10 +620,8 @@ def _request_guard(body: bytes, parsed: Optional[dict], pool: Pool) -> Optional[
     Never raises, and never puts an oauth/api Profile in the set: Claude Code
     sizes those windows itself. Any failure here degrades to "not sized" —
     today's behaviour — rather than blocking Anthropic traffic."""
-    if len(body) < gpt_windows.CERTAINLY_FITS_BYTES:
-        return None
     codex = [p for p in pool.profiles if p.kind == "codex" and p.enabled]
-    if not codex:
+    if not codex or len(body) < gpt_windows.certainly_fits_bytes(codex):
         return None
     try:
         if parsed is None:
@@ -644,8 +642,7 @@ def _request_guard(body: bytes, parsed: Optional[dict], pool: Pool) -> Optional[
                 model = target.model
             except Exception:
                 model = profile.codex_model  # unknown → assumed at the floor
-            info = gpt_windows.window_for(model, getattr(profile, "auth_mode", None),
-                                          getattr(profile, "base_url", None))
+            info = gpt_windows.window_for_profile(model, profile)
             windows[profile.id] = info
             if estimate > info.budget:
                 over.add(profile.id)
@@ -1911,12 +1908,13 @@ class Gateway:
             with self._lock:  # same atomicity reasoning as the Anthropic path
                 self._mark_profile_idle(profile.id)
                 self._observe_network_failure(profile.id, now)
+            provider = "OpenAI" if profile.wire_format is None else "its endpoint"
             if forced_profile_id is not None:
-                activity.record("error", f"{profile.name} — could not reach OpenAI",
+                activity.record("error", f"{profile.name} — could not reach {provider}",
                                  meta=f"pinned profile, not rotating ({exc})")
                 return GatewayResult(status=503, headers={}, body_chunks=None, profile_id=None,
                                       error="upstream_unreachable")
-            activity.record("error", f"{profile.name} — could not reach OpenAI",
+            activity.record("error", f"{profile.name} — could not reach {provider}",
                              meta=f"network error, rotating to next eligible profile ({exc})")
             return None
         except BaseException:
@@ -2845,10 +2843,12 @@ class Gateway:
             if not info.assumed or info.model in self._window_assumed_noted:
                 continue
             self._window_assumed_noted.add(info.model)
+            meta = ("set this profile's Context window in the dashboard if the model's is different"
+                    if info.backend == gpt_windows.BACKEND_CHAT else
+                    f"{info.model} is not in gpt_windows.py ({info.backend} backend); "
+                    f"add it there and re-run scripts/check_gpt_windows.py")
             activity.record("config", f"{self._profile_name(pool, profile_id)} — assuming a {info.window:,}-token "
-                                      f"window for {info.model}",
-                             meta=f"{info.model} is not in gpt_windows.py ({info.backend} backend); "
-                                  f"add it there and re-run scripts/check_gpt_windows.py")
+                                      f"window for {info.model}", meta=meta)
 
     # Re-announce the same session's "prompt is too long" at most this often.
     _CAPACITY_NOTE_INTERVAL_SECONDS = 600.0

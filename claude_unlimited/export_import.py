@@ -73,6 +73,9 @@ class ExportedProfile:
     # above.
     codex_model: Optional[str] = None
     codex_reasoning_effort: Optional[str] = None
+    # Defaulted: bundles written before OpenAI-compatible profiles lack both.
+    wire_format: Optional[str] = None
+    context_window: Optional[int] = None
     # "Every subagent goes here". Defaulted so bundles written before the
     # field existed still import.
     forced_for_subagents: bool = False
@@ -110,6 +113,7 @@ def build_export_bundle(
                 token_threshold=p.token_threshold,
                 tag_color=p.tag_color, account_uuid=p.account_uuid, credential=cred,
                 plan=p.plan, codex_model=p.codex_model, codex_reasoning_effort=p.codex_reasoning_effort,
+                wire_format=p.wire_format, context_window=p.context_window,
                 forced_for_subagents=p.forced_for_subagents,
                 leave_on_fable_limit=p.leave_on_fable_limit,
                 token_expires_at=p.token_expires_at,
@@ -247,6 +251,7 @@ def apply_import(
                         monthly_budget_cap=item.get("monthly_budget_cap"), token_threshold=item.get("token_threshold"),
                         tag_color=item.get("tag_color"), plan=item.get("plan"),
                         codex_model=item.get("codex_model"), codex_reasoning_effort=item.get("codex_reasoning_effort"),
+                        wire_format=item.get("wire_format"), context_window=item.get("context_window"),
                         forced_for_subagents=bool(item.get("forced_for_subagents", False)),
                         leave_on_fable_limit=item.get("leave_on_fable_limit") is True,
                         token_expires_at=item.get("token_expires_at") if isinstance(item.get("token_expires_at"), int) else None,
@@ -268,6 +273,7 @@ def apply_import(
                     tag_color=item.get("tag_color"),
                     account_uuid=item.get("account_uuid"), plan=item.get("plan"),
                     codex_model=item.get("codex_model"), codex_reasoning_effort=item.get("codex_reasoning_effort"),
+                    wire_format=item.get("wire_format"), context_window=item.get("context_window"),
                     forced_for_subagents=bool(item.get("forced_for_subagents", False)),
                     leave_on_fable_limit=item.get("leave_on_fable_limit") is True,
                         token_expires_at=item.get("token_expires_at") if isinstance(item.get("token_expires_at"), int) else None,

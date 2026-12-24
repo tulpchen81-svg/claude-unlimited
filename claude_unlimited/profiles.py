@@ -13,7 +13,7 @@ from dataclasses import replace
 from datetime import datetime, timezone
 from typing import Optional
 
-from . import activity, connectors, net_scope, oauth_credential, openai_credential, secret_store
+from . import activity, connectors, net_scope, oauth_credential, openai_credential, secret_store, wire_formats
 from .openai_models import upgrade_reasoning_effort
 from . import config as config_module
 from .config import CONFIG_LOCK, Profile, load_pool, save_pool
@@ -41,7 +41,8 @@ def _new_id() -> str:
     return secrets.token_hex(8)
 
 
-def _validate(name: str, kind: str, base_url: Optional[str], auth_mode: str, tag_color: Optional[str]) -> None:
+def _validate(name: str, kind: str, base_url: Optional[str], auth_mode: str, tag_color: Optional[str],
+              wire_format: Optional[str] = None, codex_model: Optional[str] = None) -> None:
     if not name or not name.strip():
         raise ValidationError("Profile name is required.")
     if len(name) > 80:
@@ -50,8 +51,17 @@ def _validate(name: str, kind: str, base_url: Optional[str], auth_mode: str, tag
         raise ValidationError(f"Unknown Profile kind {kind!r}; must be one of {_VALID_KINDS}.")
     if kind in ("api", "codex") and auth_mode not in _VALID_AUTH_MODES:
         raise ValidationError(f"Unknown auth_mode {auth_mode!r}; must be one of {_VALID_AUTH_MODES}.")
+    is_chat = wire_format == wire_formats.OPENAI_CHAT_COMPLETIONS
+    if wire_format is not None:
+        if wire_format not in wire_formats.FORMATS:
+            raise ValidationError(f"Unknown wire_format; must be one of {sorted(wire_formats.FORMATS)}, or null.")
+        if kind != "codex" or auth_mode != "api_key":
+            raise ValidationError("wire_format applies only to a codex profile with an API key.")
+    if is_chat and not (base_url and codex_model and codex_model.strip()):
+        # There is no default endpoint and no mapping to fall back on.
+        raise ValidationError("An OpenAI-compatible profile needs a Base URL and a model.")
     if base_url:
-        _validate_base_url(base_url, kind)
+        _validate_base_url(base_url, "api" if is_chat else kind)
     if tag_color is not None and tag_color not in _TAG_COLORS:
         raise ValidationError(f"Unknown tag_color; must be one of {_TAG_COLORS}.")
 
@@ -60,7 +70,8 @@ def _validate_base_url(base_url: str, kind: str = "api") -> None:
     """Delegates to net_scope, which upstream.py reads too — the rule that
     decides what is saved and the rule that decides what is sent must be the
     same one, or a Profile is accepted and then refused at send time. Plain
-    http is for API profiles only; the Codex bridge is https-only."""
+    http is for API profiles, and OpenAI-compatible ones, which are checked by
+    the same rule; the Codex bridge itself is https-only."""
     try:
         net_scope.validate(base_url, allow_http=(kind == "api"))
     except net_scope.InvalidUpstreamURL as exc:
@@ -125,6 +136,7 @@ def _validate_field_types(**changes) -> None:
     _num("token_threshold", kind=int, minimum=0, allow_none=True)
     _num("monthly_budget_cap", kind=(int, float), minimum=0, allow_none=True)
     _num("token_expires_at", kind=int, minimum=0, allow_none=True)
+    _num("context_window", kind=int, minimum=1_000, allow_none=True)
 
     for key in ("enabled", "automatic", "forced_for_subagents", "leave_on_fable_limit"):
         if key in changes and not isinstance(changes[key], bool):
@@ -134,7 +146,7 @@ def _validate_field_types(**changes) -> None:
         if key in changes and not isinstance(changes[key], str):
             raise ValidationError(f"{key} must be a string.")
 
-    for key in ("base_url", "default_model", "force_model", "tag_color", "plan", "codex_model"):
+    for key in ("base_url", "default_model", "force_model", "tag_color", "plan", "codex_model", "wire_format"):
         if key in changes and changes[key] is not None and not isinstance(changes[key], str):
             raise ValidationError(f"{key} must be a string, or null.")
 
@@ -240,12 +252,16 @@ def create_profile(
     codex_home: Optional[str] = None,
     codex_model: Optional[str] = None,
     codex_reasoning_effort: Optional[str] = None,
+    wire_format: Optional[str] = None,
+    context_window: Optional[int] = None,
     forced_for_subagents: bool = False,
     leave_on_fable_limit: bool = False,
     token_expires_at: Optional[int] = None,
     credential_already_encoded: bool = False,
 ) -> Profile:
-    _validate(name, kind, base_url, auth_mode, tag_color)
+    # Before _validate, which reads these two as strings.
+    _validate_field_types(wire_format=wire_format, codex_model=codex_model, context_window=context_window)
+    _validate(name, kind, base_url, auth_mode, tag_color, wire_format, codex_model)
     codex_reasoning_effort = upgrade_reasoning_effort(codex_reasoning_effort)
     # Same reachable-from-HTTP surface as update_profile: POST /api/profiles
     # hands this a decoded JSON body. `priority` is excluded because None is
@@ -296,6 +312,8 @@ def create_profile(
         codex_home=codex_home,
         codex_model=codex_model,
         codex_reasoning_effort=codex_reasoning_effort,
+        wire_format=wire_format,
+        context_window=context_window,
         forced_for_subagents=forced_for_subagents,
         leave_on_fable_limit=leave_on_fable_limit,
         token_expires_at=token_expires_at if kind == "oauth" else None,
@@ -466,7 +484,7 @@ def update_profile(profile_id: str, **changes) -> Profile:
     allowed = {
         "name", "priority", "switch_threshold", "enabled", "automatic",
         "default_model", "force_model", "monthly_budget_cap", "token_threshold", "tag_color", "base_url", "auth_mode", "plan",
-        "claude_config_dir", "codex_home", "codex_model", "codex_reasoning_effort",
+        "claude_config_dir", "codex_home", "codex_model", "codex_reasoning_effort", "wire_format", "context_window",
         "forced_for_subagents", "leave_on_fable_limit", "token_expires_at",
     }
     unknown = set(changes) - allowed
@@ -485,7 +503,8 @@ def update_profile(profile_id: str, **changes) -> Profile:
             raise ProfileRepositoryError(f"No profile with id {profile_id!r}.")
 
         updated = replace(existing, **changes)
-        _validate(updated.name, updated.kind, updated.base_url, updated.auth_mode, updated.tag_color)
+        _validate(updated.name, updated.kind, updated.base_url, updated.auth_mode, updated.tag_color,
+                  updated.wire_format, updated.codex_model)
         released: list[Profile] = []
         if updated.forced_for_subagents:
             others, released = _claim_forced_subagents(

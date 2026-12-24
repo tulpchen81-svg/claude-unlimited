@@ -82,6 +82,15 @@ class Profile:
     codex_home: Optional[str] = None  # codex kind only: an isolated CODEX_HOME holding this Profile's auth.json, the counterpart of claude_config_dir. Every Codex invocation is scoped to it, so it never touches another Codex login on this machine.
     codex_model: Optional[str] = None  # codex kind only: overrides openai_models.py's mapping; None uses the automatic Claude-model -> Codex-model mapping.
     codex_reasoning_effort: Optional[str] = None  # codex kind only: overrides the reasoning-effort tier the mapping would pick (none|low|medium|high|xhigh|max); None uses the mapping's per-model default.
+    # codex kind with auth_mode api_key only: the shape base_url speaks, one of
+    # wire_formats.FORMATS. None = OpenAI's Responses API, as before the field
+    # existed. "openai_chat_completions" is any OpenAI-compatible server
+    # (Gemini, OpenRouter, Ollama, vLLM, ...); base_url and codex_model are then
+    # required, and codex_model is sent verbatim, never mapped.
+    wire_format: Optional[str] = None
+    # openai_chat_completions only: the model's window in tokens, for the
+    # per-request capacity guard. None = gpt_windows.CHAT_DEFAULT_WINDOW.
+    context_window: Optional[int] = None
     # Route EVERY subagent (any Claude Code branch carrying an agent-id header)
     # to this Profile, whatever rotation would otherwise pick. The main agent is
     # untouched — that asymmetry is the feature: a Claude orchestrator driving
@@ -283,6 +292,8 @@ def load_pool() -> Pool:
             codex_home=p.get("codex_home"),
             codex_model=p.get("codex_model"),
             codex_reasoning_effort=upgrade_reasoning_effort(p.get("codex_reasoning_effort")),
+            wire_format=p.get("wire_format"),
+            context_window=p.get("context_window") if isinstance(p.get("context_window"), int) else None,
             forced_for_subagents=bool(p.get("forced_for_subagents", False)),
             leave_on_fable_limit=p.get("leave_on_fable_limit") is True,
             token_expires_at=p.get("token_expires_at") if isinstance(p.get("token_expires_at"), int) else None,

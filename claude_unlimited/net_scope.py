@@ -3,8 +3,10 @@
 An API profile may use plain http:// to any address. That is the user's
 call: a model server on this machine, on the LAN, under a .local name, or
 behind their own tunnel usually speaks plain http, and the key they give
-it is theirs. Every other Base URL (Codex) must be https://, since those
-carry subscription credentials to a fixed provider.
+it is theirs. The same goes for an OpenAI-compatible (Chat Completions)
+profile, which is the other way to reach those servers. Every other Base URL
+(Codex) must be https://, since those carry subscription credentials to a
+fixed provider.
 
 Two callers must agree on this or a Profile is accepted and then refused at
 send time: profiles.py validates what is saved, and proxy.py marks the
@@ -24,7 +26,7 @@ class InvalidUpstreamURL(ValueError):
 def validate(url: str, *, allow_http: bool = True) -> None:
     """Raises InvalidUpstreamURL unless `url` is a usable upstream.
 
-    `allow_http` is True for an API profile only."""
+    `allow_http` is True for an API or OpenAI-compatible profile only."""
     parsed = urlsplit(url)
     if parsed.scheme not in ("https", "http") or not parsed.hostname or " " in url:
         raise InvalidUpstreamURL(
@@ -32,4 +34,4 @@ def validate(url: str, *, allow_http: bool = True) -> None:
     if parsed.scheme == "http" and not allow_http:
         raise InvalidUpstreamURL(
             "base_url must start with https:// for a Codex profile. Plain http:// is accepted "
-            "only for an API profile.")
+            "only for an API or OpenAI-compatible profile.")

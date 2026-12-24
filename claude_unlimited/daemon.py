@@ -377,6 +377,8 @@ def _profile_to_public_dict(p, runtime=None, usage=None, in_use_now=False, model
         "codex_home": p.codex_home,
         "codex_model": p.codex_model,
         "codex_reasoning_effort": p.codex_reasoning_effort,
+        "wire_format": p.wire_format,
+        "context_window": p.context_window,
         "forced_for_subagents": getattr(p, "forced_for_subagents", False),
         # "Leave when Fable is spent" — the Profile's OWN switch, as configured.
         # The pool-wide override (Settings.fable_limit_all_profiles) is not

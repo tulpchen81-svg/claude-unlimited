@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from typing import Callable, Iterator, Optional, Protocol
 
+from .chat_translate import ChatResponseTranslator, anthropic_request_to_chat
 from .openai_models import OpenAIModelTarget
 from .openai_translate import ResponseTranslator, anthropic_request_to_openai
 
@@ -70,6 +71,12 @@ FORMATS: dict[str, WireFormat] = {
         to_provider=anthropic_request_to_openai,
         response_stream=ResponseTranslator,
         uses_model_ladder=True,
+    ),
+    OPENAI_CHAT_COMPLETIONS: WireFormat(
+        name=OPENAI_CHAT_COMPLETIONS,
+        endpoint_path="/chat/completions",
+        to_provider=anthropic_request_to_chat,
+        response_stream=ChatResponseTranslator,
     ),
 }
 
