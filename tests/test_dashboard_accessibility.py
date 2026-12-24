@@ -77,3 +77,21 @@ def test_icon_only_dialog_controls_have_translated_names():
     controls = re.findall(r'<div class="(?:close-btn|stepper-btn)"[^>]*>', PAGE)
     assert controls
     assert [c for c in controls if "data-i18n-aria-label=" not in c] == []
+
+
+def test_daemon_status_is_never_a_hard_coded_running():
+    """Both indicators used to say "running" in the HTML and nothing ever
+    changed them, so they stayed green with the daemon stopped."""
+    assert 'id="railDot"' in PAGE and 'id="daemonStatusPill"' in PAGE
+    assert "daemon running" not in PAGE
+    check = re.search(r"async function checkConnection\(\) \{(.*?)\n\}\n", APP_JS, re.S).group(1)
+    healthy, failed = check.split("} catch (e) {\n    _connectionOk = false;")
+    assert "renderDaemonStatus()" in healthy and "renderDaemonStatus()" in failed
+
+
+def test_phone_layout_comes_last_in_the_stylesheet():
+    """Its rules have the same specificity as the ones they override, so a rule
+    added after them would silently undo part of the phone layout."""
+    css = PAGE[PAGE.index("<style>"):PAGE.index("</style>")]
+    phone = css.rindex("@media (max-width: 760px)")
+    assert re.search(r"\n  \}\n$", css[phone:]) and css[phone:].count("\n  }\n") == 1

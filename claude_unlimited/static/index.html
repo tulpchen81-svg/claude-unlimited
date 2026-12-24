@@ -112,6 +112,10 @@
   .rail-widget:hover { color: var(--accent); border-color: var(--accent-border); }
   .rail-widget svg { width: 15px; height: 15px; }
   .rail-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); animation: pulse-dot 2.4s ease-in-out infinite; }
+  /* Down is a hollow ring as well as red, so it does not rest on colour alone. */
+  .rail-dot[data-state="restarting"] { background: var(--warn); }
+  .rail-dot[data-state="down"] { box-sizing: border-box; width: 10px; height: 10px; background: transparent;
+                                  border: 2.5px solid var(--bad); animation: none; }
 
   /* ---- Floating support button — reuses the MAX badge's shimmer/spark
      treatment. Set only right/bottom: a fixed element with all four offsets
@@ -154,7 +158,7 @@
   /* ---- shell ---- */
   /* Bottom padding clears the fixed support pill, which would otherwise
      overlap whatever content ends the page (the Overview heatmap). */
-  .main { flex: 1; padding: 24px 30px 24px; position: relative; z-index: 1; display: flex; justify-content: center; }
+  .main { flex: 1; min-width: 0; padding: 24px 30px 24px; position: relative; z-index: 1; display: flex; justify-content: center; }
   .main-inner { max-width: 1180px; width: 100%; min-width: 0; }
   .view[style*="display:none"] { display: none; }
 
@@ -454,6 +458,10 @@
 
   .status-pill { display: flex; align-items: center; gap: 6px; font-size: var(--fs-body); font-weight: 600; color: var(--good); }
   .status-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--good); }
+  .status-pill[data-state="restarting"] { color: var(--warn); }
+  .status-pill[data-state="restarting"] .dot { background: var(--warn); }
+  .status-pill[data-state="down"] { color: var(--bad); }
+  .status-pill[data-state="down"] .dot { background: var(--bad); }
   .status-pill.off { color: var(--text-faint); }
   .status-pill.off .dot { background: var(--text-faint); }
 
@@ -620,7 +628,7 @@
   .stats-tip .row i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
 
   /* Line chart */
-  .stats-line { position: relative; height: 170px; }
+  .stats-line { position: relative; min-height: 170px; }  /* grows to hold the legend under the plot */
   .stats-line svg { display: block; width: 100%; height: 100%; overflow: visible; }
   .stats-legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 11px;
                   font-size: var(--fs-micro); color: var(--text-dim); }
@@ -902,6 +910,7 @@
   .priority-cell { display: flex; align-items: center; gap: 6px; font-size: var(--fs-body); font-weight: 700; }
   .priority-num { width: 22px; height: 22px; border-radius: 6px; background: var(--bg-panel-alt); display: flex;
                   align-items: center; justify-content: center; font-size: 11px; }
+  .cell-label { display: none; }
   .row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 
   /* ---- file dropzone ---- */
@@ -1061,6 +1070,64 @@
                     font-family: ui-monospace, "SF Mono", Menlo, monospace; }
   .confirm-hint { font-size: var(--fs-micro); color: var(--text-faint); margin-top: 6px; }
   .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+
+  /* ---- phones ----
+     Last in the sheet on purpose: it overrides rules from all of the above. */
+  @media (max-width: 760px) {
+    /* The rail becomes a tab bar along the bottom edge. z-index 9 keeps it
+       over the page and under dialogs (10) and menus (20). */
+    .rail { position: fixed; top: auto; bottom: 0; left: 0; right: 0; width: auto; height: auto; z-index: 9;
+            flex-direction: row; gap: 0; overflow: visible; border-right: 0; border-top: 1px solid var(--border);
+            padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); }
+    /* The language is also in Settings, and the HUD is a desktop dock. */
+    .rail-mark, .rail-spacer, .rail-tools { display: none; }
+    .rail-nav { flex: 1; min-width: 0; flex-direction: row; gap: 0; margin: 0; }
+    .rail-item { flex: 1 1 0; min-width: 0; width: auto; min-height: 44px; box-sizing: border-box; justify-content: center; }
+    .rail-item-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rail-item:focus-visible { outline-offset: -2px; }
+    .rail-dot { flex-shrink: 0; margin: 0 6px; }
+
+    .main { padding: 16px 14px calc(116px + env(safe-area-inset-bottom)); }
+    /* At the end of the page rather than floating over the figures. */
+    .floating-repo, .floating-support { position: absolute; bottom: calc(70px + env(safe-area-inset-bottom)); z-index: 2; }
+
+    .topbar { flex-wrap: wrap; }
+    .topbar-left { flex-basis: 100%; }
+    .topbar-actions { flex-shrink: 1; min-width: 0; }
+    .stat-chip { padding: 10px; }
+    .filter-chips { flex-wrap: wrap; }
+    .search-box { flex-basis: 100%; }
+    .activity-text { white-space: normal; overflow-wrap: anywhere; }
+    .cmd-row .code-row { flex-wrap: wrap; }
+    .cmd-row .code-row code { flex: 0 1 auto; white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+    .date-range input[type="datetime-local"] { max-width: 100%; box-sizing: border-box; }
+
+    .model-name { flex: 1 1 50%; min-width: 0; }
+    .model-bar-track { flex: 1 1 30%; }
+    .seg-row { max-width: 100%; box-sizing: border-box; overflow-x: auto; }
+    .seg-row .seg-btn { padding: 8px 9px; }
+    /* minmax(0, …): a plain 1fr cannot shrink below the chart's fixed-width
+       canvas, so turning a phone upright would leave it too wide. */
+    .stats-hero, .stats-cols { grid-template-columns: minmax(0, 1fr); }
+
+    /* Profiles: each table row stacks into a card. */
+    .table-head, .drag-handle { display: none; }
+    #profilesTableBody .row { grid-template-columns: calc(50% - 6px) minmax(0, 1fr) 72px; gap: 12px; padding: 14px; }
+    .row-name-cell { grid-column: 1 / 3; }
+    .row-actions { grid-column: 3; grid-row: 1; align-self: start; }
+    #profilesTableBody .row > .bar-cell { align-self: start; }
+    #profilesTableBody .row > .bar-cell ~ .bar-cell, #profilesTableBody .row > .priority-cell { grid-column: 2 / 4; }
+    #profilesTableBody .row > .threshold-chip { justify-self: start; }
+    .cell-label { display: inline; font-size: var(--fs-micro); font-weight: 400; color: var(--text-faint); }
+    #profilesTableBody .bar-label-row { flex-wrap: wrap; gap: 0 8px; }
+    #profilesTableBody .row .p-name { overflow-wrap: anywhere; }
+    #profilesTableBody .row .kebab-btn { width: 32px; height: 32px; }
+    /* Same look, a finger-sized target. */
+    .toggle::after { content: ""; position: absolute; inset: -12px -6px; }
+
+    .modal { max-width: calc(100vw - 20px); max-height: calc(100dvh - 24px); }
+    .modal-head, .modal-body, .modal-foot { padding-left: 16px; padding-right: 16px; }
+  }
 </style>
 </head>
 <body>
@@ -1113,7 +1180,7 @@
     </div>
     <div class="rail-lang" id="railLangSelect" data-select-label="settings.language.title" data-value="en"><span class="select-value">EN</span></div>
   </div>
-  <div class="rail-dot" title="daemon running"></div>
+  <div class="rail-dot" id="railDot" role="img" data-state="up"></div>
 </div>
 <div class="main">
 <div class="main-inner">
@@ -1635,7 +1702,7 @@
             <div class="field-title" data-i18n="settings.daemon.status_label">Status</div>
             <div class="field-sub" id="daemonStatusSub"></div>
           </div>
-          <div class="status-pill"><span class="dot"></span><span data-i18n="settings.daemon.running">Running</span></div>
+          <div class="status-pill" id="daemonStatusPill" data-state="up"><span class="dot"></span><span class="status-pill-text">Running</span></div>
         </div>
         <div class="divider"></div>
         <div class="field-row">

@@ -201,6 +201,7 @@ async function setLanguage(code, { persist } = { persist: true }) {
   const { strings } = await api(`/api/locales/${encodeURIComponent(code)}`);
   _strings = strings;
   applyTranslations();
+  renderDaemonStatus();
   renderNotifList();
   document.querySelectorAll('[data-cu-select]').forEach(labelSelectInput);
   const updateModeSelect = document.getElementById('updateModeSelect');
@@ -253,7 +254,15 @@ function refreshCodexSelectOptions() {
 async function api(path, opts = {}) {
   const headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
   if (opts.method && opts.method !== 'GET') headers['X-CSRF-Token'] = CSRF;
-  const res = await fetch(path, Object.assign({}, opts, { headers }));
+  let res;
+  try {
+    res = await fetch(path, Object.assign({}, opts, { headers }));
+  } catch (e) {
+    // The request never got an answer: find out now whether the daemon is
+    // gone instead of waiting for the next scheduled check.
+    if (e.name !== 'AbortError' && _connectionOk) scheduleConnectionCheck(0);
+    throw e;
+  }
   const body = await res.json();
   // A cancelled live poll may have finished reading before fetch noticed the
   // abort. Do not let that obsolete response reach a renderer.
@@ -803,8 +812,25 @@ let _connectionOk = true;
 let _restartExpected = false;
 let _connectionTimer = null;
 
-const CONNECTION_POLL_OK_MS = 20000;
+const CONNECTION_POLL_OK_MS = 5000;
 const CONNECTION_POLL_DOWN_MS = 500;
+// A hung daemon accepts the connection and never answers; without a limit the
+// check would wait with it and the page would go on claiming all is well.
+const CONNECTION_TIMEOUT_MS = 4000;
+
+// The one place the page says whether the daemon is up: the rail's dot and the
+// Settings status row.
+function renderDaemonStatus() {
+  const state = _connectionOk ? 'up' : _restartExpected ? 'restarting' : 'down';
+  const label = { up: t('settings.daemon.running'), restarting: t('banner.restarting'), down: t('banner.connection_lost') }[state];
+  const dot = document.getElementById('railDot');
+  dot.dataset.state = state;
+  dot.title = `${t('settings.daemon.title')}: ${label}`;
+  dot.setAttribute('aria-label', dot.title);
+  const pill = document.getElementById('daemonStatusPill');
+  pill.dataset.state = state;
+  pill.querySelector('.status-pill-text').textContent = label;
+}
 
 function expectRestart(on) {
   _restartExpected = on;
@@ -821,7 +847,7 @@ async function checkConnection() {
   const sub = document.getElementById('connectionBannerSub');
   const text = banner ? banner.querySelector('.banner-text') : null;
   try {
-    const res = await fetch('/health', { cache: 'no-store' });
+    const res = await fetch('/health', { cache: 'no-store', signal: AbortSignal.timeout(CONNECTION_TIMEOUT_MS) });
     if (!res.ok) throw new Error('unhealthy');
     if (!_connectionOk) {
       // Back up. The CSRF token was minted by the process that just died, so
@@ -836,10 +862,12 @@ async function checkConnection() {
       refreshCurrentView();
     }
     banner.style.display = 'none';
+    renderDaemonStatus();
     // Idle cadence while healthy; the fast one only exists to catch a bounce.
     scheduleConnectionCheck(CONNECTION_POLL_OK_MS);
   } catch (e) {
     _connectionOk = false;
+    renderDaemonStatus();
     banner.style.display = '';
     if (text) text.textContent = _restartExpected
       ? t('banner.restarting') : t('banner.connection_lost');
@@ -1849,6 +1877,8 @@ function renderProfileTableRow(p) {
   const has7d = p.usage_7d_percent !== null && p.usage_7d_percent !== undefined;
 
   const barCell = (rawLabel, pct, has, isWeekly, resetsAt) => {
+    // Shown only in the phone layout, which has no column headers.
+    const phoneLabel = rawLabel ? '' : `<span class="cell-label">${esc(t(isWeekly ? secondaryWindowFallbackKey(p) : primaryWindowFallbackKey(p)))}</span>`;
     // The 7d/weekly column has no switch_threshold concept (same as the
     // card and Detail modal) — no marker to draw, and its own fixed-band
     // color rule (weeklyBarColor) instead of the 5h column's
@@ -1861,10 +1891,10 @@ function renderProfileTableRow(p) {
     const labelSpan = rawLabel ? `<span style="color:var(--text-faint);font-size:10px;">${esc(rawLabel)}</span>` : '';
     const resetRow = resetsAt ? `<div class="bar-label-row" style="margin:3px 0 0;font-size:10px;color:var(--text-faint);">${resetsInLabel(resetsAt)}</div>` : '';
     return has
-      ? `<div class="bar-cell"><div class="bar-label-row">${labelSpan}<span class="mono-num" style="color:${fillColor}">${pct}%</span></div>
+      ? `<div class="bar-cell"><div class="bar-label-row">${phoneLabel}${labelSpan}<span class="mono-num" style="color:${fillColor}">${pct}%</span></div>
           <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, pct)}%;background:${fillColor}"></div>
           ${marker}</div>${resetRow}</div>`
-      : `<div class="bar-cell"><div class="bar-label-row">${labelSpan}<span class="mono-num" style="color:var(--text-faint);font-size:10px;">${esc(t('profile.not_observed'))}</span></div>
+      : `<div class="bar-cell"><div class="bar-label-row">${phoneLabel}${labelSpan}<span class="mono-num" style="color:var(--text-faint);font-size:10px;">${esc(t('profile.not_observed'))}</span></div>
           <div class="bar-track">${marker}</div>${resetRow}</div>`;
   };
 
@@ -1898,10 +1928,11 @@ function renderProfileTableRow(p) {
       </div>
       ${usageCells}
       <div class="threshold-chip" data-action="threshold" title="${esc(t('profiles.edit_threshold'))}">
+        <span class="cell-label">${esc(t('modal.add_profile.threshold_label'))}</span>
         ${p.kind === 'api' ? (p.token_threshold ? esc(formatTokenCount(p.token_threshold)) : esc(t('modal.detail.token_threshold_placeholder'))) : `${p.switch_threshold}%`}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4.2-.7L19 8.5a2 2 0 0 0 0-2.8l-.7-.7a2 2 0 0 0-2.8 0L4.7 15.8 4 20Z"/></svg>
       </div>
-      <div class="priority-cell"><div class="priority-num">${p.priority}</div></div>
+      <div class="priority-cell"><span class="cell-label">${esc(t('profiles.sort_priority'))}</span><div class="priority-num">${p.priority}</div></div>
       <div class="row-actions">
         <div class="toggle ${p.enabled ? '' : 'off'} toggle-enabled"><div class="toggle-knob"></div></div>
         <div class="kebab-btn" data-action="kebab">
@@ -2124,7 +2155,10 @@ function openProfileKebabMenu(anchorBtn, profileId) {
 
   document.body.appendChild(pop);
   const rect = anchorBtn.getBoundingClientRect();
-  pop.style.top = `${window.scrollY + rect.bottom + 6}px`;
+  // Above the button when there is no room below it, as on a phone's last row.
+  const fitsBelow = rect.bottom + 6 + pop.offsetHeight <= window.innerHeight - 8;
+  const top = fitsBelow ? rect.bottom + 6 : Math.max(8, rect.top - pop.offsetHeight - 6);
+  pop.style.top = `${window.scrollY + top}px`;
   pop.style.left = `${Math.min(window.scrollX + rect.right - pop.offsetWidth, window.innerWidth - pop.offsetWidth - 12)}px`;
   wirePopupKeys(pop, '.menu-item', closeKebabMenu);
 
