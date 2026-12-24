@@ -164,7 +164,8 @@ def _test_codex_connection(profile, credential: str) -> dict:
         result = openai_bridge.run(profile, credential, body, timeout=TEST_TIMEOUT_SECONDS)
         raw = b"".join(result.body_chunks)
     except openai_bridge.OpenAIBridgeError as exc:
-        raise ConnectionTestError("Could not reach OpenAI — network error.", str(exc)) from exc
+        provider = "OpenAI" if profile.wire_format is None else "the endpoint"
+        raise ConnectionTestError(f"Could not reach {provider} — network error.", str(exc)) from exc
     elapsed_ms = round((time.monotonic() - started) * 1000)
 
     if result.status == 200:

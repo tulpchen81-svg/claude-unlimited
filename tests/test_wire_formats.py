@@ -36,11 +36,10 @@ def test_anthropic_messages_is_not_translatable_here():
         wf.get(wf.ANTHROPIC_MESSAGES)
 
 
-def test_a_named_but_unimplemented_format_raises():
-    # The constant exists before the implementation does; get() must not
-    # pretend it works.
-    with pytest.raises(wf.UnsupportedWireFormat):
-        wf.get(wf.OPENAI_CHAT_COMPLETIONS)
+def test_chat_completions_is_served_under_its_own_endpoint():
+    fmt = wf.get(wf.OPENAI_CHAT_COMPLETIONS)
+    assert fmt.endpoint_path == "/chat/completions"
+    assert fmt.to_provider is not wf.get(None).to_provider
 
 
 def test_response_streams_are_per_response_not_shared():

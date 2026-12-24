@@ -63,6 +63,9 @@ kind is not verified on the others — this is the project's most repeated defec
   for every account kind, so a dead or throttled grant is not retried in a loop.
 - `openai_translate.py` — pure Anthropic ⇄ OpenAI shape mapping, both directions.
 - `wire_formats.py` — which endpoint shape a Profile speaks, and how to translate to it.
+- `chat_bridge.py`, `chat_translate.py` — the same pair for OpenAI-compatible servers
+  (Chat Completions). Such a Profile is kind `codex` with `wire_format` set; none of the
+  Codex identity, model mapping or ladder applies to it.
 - `usage_tracking.py` — tees the response to count tokens without altering a byte of it.
 - `session_tokens.py` — the per-session credential behind `code --profile` and
   `code --distribute`. Resolves to a `SessionGrant`: a pin, or distribute mode.

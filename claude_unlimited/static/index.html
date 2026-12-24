@@ -2338,7 +2338,7 @@
           <div class="type-card" data-type-card="codex">
             <div class="type-icon"><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" clip-rule="evenodd"><path d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z"/></svg></div>
             <div class="type-name" data-i18n="modal.add_profile.kind_codex">Codex (ChatGPT / OpenAI)</div>
-            <div class="type-desc" data-i18n="modal.add_profile.type_codex_desc">Route through GPT models via a ChatGPT/Codex subscription, or a raw OpenAI API key</div>
+            <div class="type-desc" data-i18n="modal.add_profile.type_codex_desc">Route through GPT models via a ChatGPT/Codex subscription or an OpenAI API key, or through any OpenAI-compatible server</div>
           </div>
         </div>
       </div>
@@ -2348,6 +2348,7 @@
         <div class="seg-row">
           <div class="seg-btn on" data-codex-auth-mode="chatgpt_subscription" data-i18n="modal.add_profile.codex_auth_chatgpt">ChatGPT subscription</div>
           <div class="seg-btn" data-codex-auth-mode="api_key" data-i18n="modal.add_profile.codex_auth_api_key">API key</div>
+          <div class="seg-btn" data-codex-auth-mode="compatible" data-i18n="modal.add_profile.codex_auth_compatible">OpenAI-compatible</div>
         </div>
       </div>
 
@@ -2453,6 +2454,30 @@
         <div class="field-group" id="f_codex_base_url_wrap" style="display:none;">
           <div class="field-label" data-i18n="modal.add_profile.codex_base_url_label">Base URL (blank = api.openai.com; https:// only)</div>
           <input class="text-input mono" id="f_codex_base_url" data-i18n-placeholder="modal.add_profile.codex_base_url_placeholder" placeholder="https://api.openai.com/v1">
+        </div>
+
+        <div id="f_chat_fields" style="display:none;">
+        <div class="field-group">
+          <div class="field-label" data-i18n="modal.add_profile.chat_base_url_label">Base URL (http:// or https://)</div>
+          <input class="text-input mono" id="f_chat_base_url" type="text" spellcheck="false" placeholder="http://localhost:11434/v1">
+          <div class="field-help" data-i18n="modal.add_profile.chat_base_url_help">Any server with an OpenAI-style /chat/completions endpoint: Gemini, OpenRouter, Ollama, LM Studio, vLLM and others. Plain http sends the key unencrypted.</div>
+        </div>
+        <div class="field-group">
+          <div class="field-label" data-i18n="modal.add_profile.chat_credential_label">API key (at least 8 characters; any text if the server needs none)</div>
+          <input class="text-input" id="f_chat_credential" type="password" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="input-row">
+          <div class="field-group">
+            <div class="field-label" data-i18n="modal.add_profile.chat_model_label">Model</div>
+            <input class="text-input mono" id="f_chat_model" type="text" spellcheck="false">
+            <div class="field-help" data-i18n="modal.add_profile.chat_model_help">The provider's exact model ID. Every request to this profile uses it.</div>
+          </div>
+          <div class="field-group">
+            <div class="field-label" data-i18n="modal.add_profile.chat_context_label">Context window (tokens, optional)</div>
+            <input class="text-input mono" id="f_chat_context" type="text" inputmode="numeric" placeholder="128000">
+            <div class="field-help" data-i18n="modal.add_profile.chat_context_help">The model's context size. Longer conversations go to another account or are compacted first. Blank = 128000.</div>
+          </div>
+        </div>
         </div>
 
         <div class="field-group" id="f_credential_wrap">
@@ -2809,6 +2834,29 @@
           <div class="field-label" data-i18n="modal.detail.codex_api_key_label">OpenAI API key</div>
           <input class="text-input" id="pd_codex_credential_input" type="password" autocomplete="off" spellcheck="false" data-i18n-placeholder="modal.detail.codex_api_key_placeholder" placeholder="Leave blank to keep the current key">
         </div>
+        <div id="pd_chat_fields" style="display:none;">
+        <div class="field-group">
+          <div class="field-label" data-i18n="modal.add_profile.chat_base_url_label">Base URL (http:// or https://)</div>
+          <input class="text-input mono" id="pd_chat_base_url" type="text" spellcheck="false" placeholder="http://localhost:11434/v1">
+          <div class="field-help" data-i18n="modal.add_profile.chat_base_url_help">Any server with an OpenAI-style /chat/completions endpoint: Gemini, OpenRouter, Ollama, LM Studio, vLLM and others. Plain http sends the key unencrypted.</div>
+        </div>
+        <div class="field-group">
+          <div class="field-label" data-i18n="modal.detail.api_key_label">API key</div>
+          <input class="text-input" id="pd_chat_credential" type="password" autocomplete="off" spellcheck="false" data-i18n-placeholder="modal.detail.api_key_placeholder" placeholder="Leave blank to keep the current key">
+        </div>
+        <div class="input-row">
+          <div class="field-group">
+            <div class="field-label" data-i18n="modal.add_profile.chat_model_label">Model</div>
+            <input class="text-input mono" id="pd_chat_model" type="text" spellcheck="false">
+            <div class="field-help" data-i18n="modal.add_profile.chat_model_help">The provider's exact model ID. Every request to this profile uses it.</div>
+          </div>
+          <div class="field-group">
+            <div class="field-label" data-i18n="modal.add_profile.chat_context_label">Context window (tokens, optional)</div>
+            <input class="text-input mono" id="pd_chat_context" type="text" inputmode="numeric" placeholder="128000">
+            <div class="field-help" data-i18n="modal.add_profile.chat_context_help">The model's context size. Longer conversations go to another account or are compacted first. Blank = 128000.</div>
+          </div>
+        </div>
+        </div>
         <div class="field-row" id="pd_codex_home_row" style="padding:0;border:none;">
           <div class="field-text">
             <div class="field-title" data-i18n="modal.detail.codex_home_label">Isolated auth directory</div>
@@ -2816,7 +2864,7 @@
           </div>
           <code class="mono" id="pd_codex_home_display" style="font-size:var(--fs-body);color:var(--text-dim);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></code>
         </div>
-        <div class="input-row">
+        <div class="input-row" id="pd_codex_model_wrap">
           <div class="field-group">
             <div class="field-label" data-i18n="modal.add_profile.codex_model_label">Model override</div>
             <div class="select-input" id="pd_codex_model" data-value="">
@@ -2834,7 +2882,7 @@
             <div class="field-help" data-i18n="modal.add_profile.codex_reasoning_help">Leave on Automatic to use the mapping's own default per model</div>
           </div>
         </div>
-        <div class="mapping-block">
+        <div class="mapping-block" id="pd_codex_mapping_wrap">
           <div class="advanced-toggle open" id="pdCodexMappingToggle">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
             <span data-i18n="modal.add_profile.codex_mapping_title">Automatic mapping</span>

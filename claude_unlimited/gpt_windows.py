@@ -97,6 +97,7 @@ OUTPUT_RESERVE = 32_000
 
 BACKEND_SUBSCRIPTION = "chatgpt_subscription"
 BACKEND_OPENAI_API = "openai_api"
+BACKEND_CHAT = "openai_compatible"   # any Chat Completions server; the window is the Profile's own setting
 BACKEND_UNKNOWN = "unknown"   # an api_key Profile pointed at a custom base_url
 
 
@@ -156,6 +157,29 @@ def window_for(model: Optional[str], auth_mode: Optional[str] = None,
     return WindowInfo(key or "?", backend, UNKNOWN_WINDOW, budget_for(UNKNOWN_WINDOW), assumed=True)
 
 
+# An OpenAI-compatible server's window is whatever the user says it is. When
+# they have not said, this: the most common size among the models behind such
+# servers, and small enough that guessing wrong compacts early, not too late.
+CHAT_DEFAULT_WINDOW = 128_000
+
+
+def chat_output_reserve(window: int) -> int:
+    """Room kept for the reply. OUTPUT_RESERVE alone would leave nothing of a
+    small local model's window for the prompt."""
+    return min(OUTPUT_RESERVE, window // 4)
+
+
+def window_for_profile(model: Optional[str], profile) -> WindowInfo:
+    """window_for(), for a whole Profile: an OpenAI-compatible one is sized by
+    its own context_window setting instead of the GPT tables."""
+    if getattr(profile, "wire_format", None) != "openai_chat_completions":
+        return window_for(model, getattr(profile, "auth_mode", None), getattr(profile, "base_url", None))
+    configured = getattr(profile, "context_window", None)
+    window = configured or CHAT_DEFAULT_WINDOW
+    budget = max(0, math.floor(window * CODEX_BACKEND_EFFECTIVE) - chat_output_reserve(window))
+    return WindowInfo((model or "?").strip(), BACKEND_CHAT, window, budget, assumed=not configured)
+
+
 # --- the estimate -----------------------------------------------------------
 #
 # No tokenizer here (stdlib only). o200k runs ~3.5-4.2 bytes/token on prose
@@ -179,6 +203,14 @@ FIXED_OVERHEAD = 2_000
 # Exact because estimate_input_tokens() never exceeds
 # ceil(len(body) / BYTES_PER_TOKEN) + FIXED_OVERHEAD (see the per-image cap).
 CERTAINLY_FITS_BYTES = (MIN_BUDGET - FIXED_OVERHEAD) * int(BYTES_PER_TOKEN)
+
+
+def certainly_fits_bytes(profiles) -> int:
+    """CERTAINLY_FITS_BYTES for these codex Profiles: lower when one of them
+    is an OpenAI-compatible server with a smaller window than any GPT backend."""
+    budget = min([MIN_BUDGET] + [window_for_profile(None, p).budget for p in profiles
+                                 if getattr(p, "wire_format", None) == "openai_chat_completions"])
+    return max(0, budget - FIXED_OVERHEAD) * int(BYTES_PER_TOKEN)
 
 
 def _image_base64_lengths(parsed: Optional[dict]) -> list[int]:

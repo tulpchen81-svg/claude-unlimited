@@ -382,10 +382,19 @@ Works with Anthropic API keys and any Anthropic-compatible gateway — including
 model server** that speaks the Anthropic Messages API (an MLX server, LM Studio, and others):
 the Base URL may be plain `http://` to any address — `localhost`, a LAN IP, a `.local` name
 or your own server. Plain http sends the key unencrypted, so use it where you trust the
-network. This applies to API-key profiles only — a Codex profile's Base URL is always
-`https://`.
+network. This applies to API-key and OpenAI-compatible profiles — any other Codex profile's
+Base URL is always `https://`.
 
-Two optional model fields decide what the endpoint is asked for:
+**Servers that speak only the OpenAI format** (`/chat/completions`: Gemini, OpenRouter,
+Ollama, LM Studio, vLLM and many more) work too: **Add profile** → **Codex** →
+**OpenAI-compatible**. Enter the Base URL up to but not including `/chat/completions`, the
+key, and the provider's exact model ID, which serves every request to that profile. Set the
+**context window** if the model's is not 128,000 tokens, so a longer conversation goes to
+another account or is compacted instead of failing. Claude's server-side tools (such as web
+search) and visible thinking are not available there, and how well a session goes depends on
+how well the model handles tools.
+
+Two optional model fields on an API-key profile decide what the endpoint is asked for:
 
 - **Force model** — every request to this profile uses exactly this model, whatever Claude
   Code asked for. This is how you say "always Qwen3-Coder" for a local server.
